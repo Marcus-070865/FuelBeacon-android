@@ -67,12 +67,15 @@ private fun getLastKnownGps(context: Context): Pair<Double, Double>? {
 fun FuelBeaconApp(initialSessionId: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var isEvMode by remember { mutableStateOf(false) }
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
+    var selectedSpeed by remember { mutableStateOf(ChargerSpeed.ALL) }
     var radiusMiles by remember { mutableDoubleStateOf(10.0) }
     var postcodeInput by remember { mutableStateOf("") }
     var locationLabel by remember { mutableStateOf("UK Local Area") }
     var coords by remember { mutableStateOf(52.3360 to -0.6580) }
     var stations by remember { mutableStateOf<List<FuelStation>>(emptyList()) }
+    var chargers by remember { mutableStateOf<List<EvCharger>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var savedIds by remember { mutableStateOf(SavedStationStore.load(context)) }
@@ -103,18 +106,28 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
         if (TrialManager.hasProAccess(context)) action() else lockedFeature = feature
     }
 
-    LaunchedEffect(coords, radiusMiles, selectedFuel) {
+    LaunchedEffect(coords, radiusMiles, selectedFuel, selectedSpeed, isEvMode) {
         isLoading = true
-        stations = FuelRepository.fetchNearbyStations(coords.first, coords.second, radiusMiles, selectedFuel)
+        if (isEvMode) {
+            chargers = EvRepository.fetchNearbyChargers(coords.first, coords.second, radiusMiles, selectedSpeed)
+        } else {
+            stations = FuelRepository.fetchNearbyStations(coords.first, coords.second, radiusMiles, selectedFuel)
+        }
         isLoading = false
     }
 
     val displayedStations = remember(stations, selectedTab, savedIds) {
         if (selectedTab == 1) stations.filter { savedIds.contains(it.id) } else stations
     }
-    val avgPrice = remember(displayedStations, selectedFuel) {
+    val displayedChargers = remember(chargers, selectedTab, savedIds) {
+        if (selectedTab == 1) chargers.filter { savedIds.contains(it.id) } else chargers
+    }
+    val avgFuelPrice = remember(displayedStations, selectedFuel) {
         val prices = displayedStations.mapNotNull { it.priceFor(selectedFuel) }
         if (prices.isEmpty()) 0.0 else prices.average()
+    }
+    val avgEvPrice = remember(displayedChargers) {
+        if (displayedChargers.isEmpty()) 0.0 else displayedChargers.map { it.pricePenceKwh }.average()
     }
 
     Scaffold(
@@ -126,7 +139,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                         Text("FuelBeacon", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color(0xFF10B981), modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }))
                         Spacer(Modifier.width(8.dp))
                         Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(6.dp)) {
-                            Text("UK PUMPS", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
+                            Text(if (isEvMode) "UK EV" else "UK PUMPS", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
                         }
                         if (isPro) {
                             Spacer(Modifier.width(6.dp))
@@ -147,7 +160,14 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                         }
                     }) { Icon(Icons.Default.MyLocation, contentDescription = "Use GPS Location", tint = Color(0xFF38BDF8)) }
                 }
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                // 1-Tap Fuel Pumps vs EV Chargers Toggle
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !isEvMode, onClick = { isEvMode = false }, label = { Text("⛽ Fuel Pumps") }, modifier = Modifier.weight(1f))
+                    FilterChip(selected = isEvMode, onClick = { isEvMode = true }, label = { Text("⚡ EV Chargers") }, modifier = Modifier.weight(1f))
+                }
+
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = postcodeInput, onValueChange = { postcodeInput = it.uppercase() }, placeholder = { Text("UK postcode (e.g. NW1, MK1, LU1, OX1, GU1, NE1)") }, singleLine = true, modifier = Modifier.weight(1f))
                     Button(onClick = {
                         scope.launch {
@@ -157,11 +177,19 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                         }
                     }) { Text("Check") }
                 }
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(FuelType.entries) { ft ->
-                        FilterChip(selected = selectedFuel == ft, onClick = { selectedFuel = ft }, label = { Text(ft.label) })
+
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isEvMode) {
+                        items(ChargerSpeed.entries) { sp ->
+                            FilterChip(selected = selectedSpeed == sp, onClick = { selectedSpeed = sp }, label = { Text(sp.label) })
+                        }
+                    } else {
+                        items(FuelType.entries) { ft ->
+                            FilterChip(selected = selectedFuel == ft, onClick = { selectedFuel = ft }, label = { Text(ft.label) })
+                        }
                     }
                 }
+
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("📍 $locationLabel • Lowest First", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -174,22 +202,60 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
         },
         bottomBar = {
             NavigationBar(containerColor = Color(0xFF0F172A)) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.LocalGasStation, contentDescription = "Cheapest Nearby") }, label = { Text("Cheapest Nearby") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { requirePro("Saved Stations") { selectedTab = 1 } }, icon = { Icon(Icons.Default.Star, contentDescription = "Saved Stations") }, label = { Text("Saved (${savedIds.size})") })
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(if (isEvMode) Icons.Default.EvStation else Icons.Default.LocalGasStation, contentDescription = "Cheapest Nearby") }, label = { Text("Cheapest Nearby") })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { requirePro("Saved Stations") { selectedTab = 1 } }, icon = { Icon(Icons.Default.Star, contentDescription = "Saved") }, label = { Text("Saved (${savedIds.size})") })
             }
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
+            val isEmpty = if (isEvMode) displayedChargers.isEmpty() else displayedStations.isEmpty()
             when {
                 isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF10B981))
-                displayedStations.isEmpty() -> Text(
-                    if (selectedTab == 1) "Tap the star on any petrol station to save it here." else "No stations found within ${radiusMiles.toInt()} miles.",
+                isEmpty -> Text(
+                    if (selectedTab == 1) "Tap the star on any station or charger to save it here." else "None found within ${radiusMiles.toInt()} miles.",
                     Modifier.align(Alignment.Center).padding(24.dp), color = Color.LightGray, textAlign = TextAlign.Center
                 )
+                isEvMode -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(displayedChargers, key = { it.id }) { ch ->
+                        val savings40Kwh = ((avgEvPrice - ch.pricePenceKwh) * 0.40).coerceAtLeast(0.0)
+                        val isSaved = savedIds.contains(ch.id)
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("${ch.network} — ${ch.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("${ch.connectors} • ${ch.baysLabel} • ${"%.1f".format(ch.distanceMiles)} mi", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                                    }
+                                    Surface(color = Color(0xFF065F46), shape = RoundedCornerShape(8.dp)) {
+                                        Text("%.0fp/kWh".format(ch.pricePenceKwh), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF38BDF8))
+                                    }
+                                }
+                                if (savings40Kwh >= 0.50) {
+                                    Text("⚡ Saves ~£${"%.2f".format(savings40Kwh)} on a 40kWh charge vs local avg", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { requirePro("Saved Stations") { savedIds = SavedStationStore.toggle(context, ch.id) } }) {
+                                        Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save charger", tint = if (isSaved) Color(0xFFFACC15) else Color.LightGray)
+                                    }
+                                    TextButton(onClick = { EvRepository.openNavigation(context, ch) }) {
+                                        Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Navigate", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    TextButton(onClick = { requirePro("Share EV Rates") { EvRepository.shareCharger(context, ch) } }) {
+                                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Share", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(displayedStations, key = { it.id }) { st ->
                         val price = st.priceFor(selectedFuel) ?: 0.0
-                        val savings50L = ((avgPrice - price) * 0.50).coerceAtLeast(0.0)
+                        val savings50L = ((avgFuelPrice - price) * 0.50).coerceAtLeast(0.0)
                         val isSaved = savedIds.contains(st.id)
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -227,10 +293,6 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
             }
         }
     }
-    bannerMsg?.let { msg ->
-        AlertDialog(onDismissRequest = { bannerMsg = null }, title = { Text("FuelBeacon") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { bannerMsg = null }) { Text("OK") } })
-    }
-    lockedFeature?.let { feat ->
-        ProUnlockDialog(featureName = feat, onUnlocked = { isPro = true }, onDismiss = { lockedFeature = null })
-    }
+    bannerMsg?.let { msg -> AlertDialog(onDismissRequest = { bannerMsg = null }, title = { Text("FuelBeacon") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { bannerMsg = null }) { Text("OK") } }) }
+    lockedFeature?.let { feat -> ProUnlockDialog(featureName = feat, onUnlocked = { isPro = true }, onDismiss = { lockedFeature = null }) }
 }
