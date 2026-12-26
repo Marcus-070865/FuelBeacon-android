@@ -69,8 +69,8 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     val scope = rememberCoroutineScope()
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
     var radiusMiles by remember { mutableDoubleStateOf(10.0) }
-    var postcodeInput by remember { mutableStateOf("NN9") }
-    var locationLabel by remember { mutableStateOf("NN9 (Local Area)") }
+    var postcodeInput by remember { mutableStateOf("") }
+    var locationLabel by remember { mutableStateOf("UK Local Area") }
     var coords by remember { mutableStateOf(52.3360 to -0.6580) }
     var stations by remember { mutableStateOf<List<FuelStation>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -148,12 +148,12 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     }) { Icon(Icons.Default.MyLocation, contentDescription = "Use GPS Location", tint = Color(0xFF38BDF8)) }
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = postcodeInput, onValueChange = { postcodeInput = it.uppercase() }, placeholder = { Text("UK Postcode (e.g. NN9)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = postcodeInput, onValueChange = { postcodeInput = it.uppercase() }, placeholder = { Text("UK postcode (e.g. NW1, MK1, LU1, OX1, GU1, NE1)") }, singleLine = true, modifier = Modifier.weight(1f))
                     Button(onClick = {
                         scope.launch {
                             val res = FuelRepository.geocodeUkPostcode(postcodeInput)
                             if (res != null) { coords = res; locationLabel = postcodeInput.trim().uppercase() }
-                            else bannerMsg = "Postcode not found — try a valid UK postcode like NN9 or NN8."
+                            else bannerMsg = "Postcode not found — try a valid UK postcode (e.g. NW1, MK1, LU1, OX1, GU1, NE1)."
                         }
                     }) { Text("Check") }
                 }
