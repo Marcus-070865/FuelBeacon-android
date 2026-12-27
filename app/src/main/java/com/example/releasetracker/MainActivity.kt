@@ -164,9 +164,9 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                 }
 
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(selected = appMode == 0, onClick = { appMode = 0 }, label = { Text("⛽ Fuel Pumps") }) }
-                    item { FilterChip(selected = appMode == 1, onClick = { appMode = 1 }, label = { Text("⚡ Rapid EV (30kW+)") }) }
-                    item { FilterChip(selected = appMode == 2, onClick = { appMode = 2 }, label = { Text("🔌 Street & Dest (<30kW)") }) }
+                    item { FilterChip(selected = appMode == 0, onClick = { appMode = 0 }, label = { Text("⛽ Fuel") }) }
+                    item { FilterChip(selected = appMode == 1, onClick = { appMode = 1 }, label = { Text("⚡ Rapid EV") }) }
+                    item { FilterChip(selected = appMode == 2, onClick = { appMode = 2 }, label = { Text("🔌 <30kW EV") }) }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

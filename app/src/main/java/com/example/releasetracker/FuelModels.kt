@@ -190,43 +190,67 @@ object EvRepository {
         val key = "${"%.2f".format(lat)}_${"%.2f".format(lon)}_$radiusMiles"
         val now = System.currentTimeMillis()
         val raw = cache[key]?.takeIf { now - it.first < 10 * 60 * 1000L }?.second ?: run {
-            val ocmList = runCatching {
-                val ocmBase = "https://api.openchargemap." + "io/v3/poi/"
-                val ocmUrl = "$ocmBase?output=json&countrycode=GB&latitude=$lat&longitude=$lon&distance=$radiusMiles&distanceunit=Miles&maxresults=80&compact=true&verbose=false"
-                val conn = (URL(ocmUrl).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000; setRequestProperty("User-Agent", "FuelBeacon-UK/1.1") }
-                val arr = org.json.JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+            val radiusMeters = (radiusMiles * 1609.34).toInt().coerceIn(1000, 32000)
+            val liveList = runCatching {
+                val query = "[out:json][timeout:12];(node[\"amenity\"=\"charging_station\"](around:$radiusMeters,$lat,$lon);way[\"amenity\"=\"charging_station\"](around:$radiusMeters,$lat,$lon););out center 80;"
+                val url = "https://overpass-api." + "de/api/interpreter?data=" + URLEncoder.encode(query, "UTF-8")
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000; readTimeout = 10000
+                    setRequestProperty("User-Agent", "FuelBeacon-UK/1.1")
+                }
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val arr = json.optJSONArray("elements") ?: return@runCatching emptyList()
                 val list = mutableListOf<EvCharger>()
                 for (i in 0 until arr.length()) {
-                    val item = arr.getJSONObject(i)
-                    val addr = item.optJSONObject("AddressInfo") ?: continue
-                    val opTitle = item.optJSONObject("OperatorInfo")?.optString("Title")?.takeIf { it.isNotBlank() } ?: "UK EV Point"
-                    val conns = item.optJSONArray("Connections")
-                    var maxKw = 7
-                    val connLabels = mutableSetOf<String>()
-                    if (conns != null) {
-                        for (j in 0 until conns.length()) {
-                            val cObj = conns.getJSONObject(j)
-                            val kw = cObj.optDouble("PowerKW", 0.0).toInt()
-                            if (kw > maxKw) maxKw = kw
-                            val cType = cObj.optJSONObject("ConnectionType")?.optString("Title") ?: ""
-                            if (cType.contains("CCS", true)) connLabels.add("CCS")
-                            else if (cType.contains("CHAdeMO", true)) connLabels.add("CHAdeMO")
-                            else if (cType.contains("Type 2", true)) connLabels.add("Type 2")
-                        }
-                    }
-                    val usageCost = item.optString("UsageCost", "")
-                    val parsedPence = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*p").find(usageCost)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: estimateNetworkPence(opTitle, maxKw)
-                    val points = item.optInt("NumberOfPoints", 2).coerceAtLeast(1)
-                    list.add(EvCharger("ocm_${item.optInt("ID", i)}", opTitle, addr.optString("Title", addr.optString("Town", "EV Charging Bay")), addr.optString("Postcode", ""), addr.optDouble("Latitude"), addr.optDouble("Longitude"), parsedPence, maxKw, if (connLabels.isEmpty()) "${maxKw}kW" else "${connLabels.joinToString(" • ")} (${maxKw}kW)", "$points bays • Open 24/7", if (usageCost.isNotBlank()) usageCost.take(28) else "Est. network tariff"))
+                    val el = arr.getJSONObject(i)
+                    val tags = el.optJSONObject("tags") ?: continue
+                    val center = el.optJSONObject("center")
+                    val cLat = if (el.has("lat")) el.getDouble("lat") else center?.optDouble("lat") ?: continue
+                    val cLon = if (el.has("lon")) el.getDouble("lon") else center?.optDouble("lon") ?: continue
+                    val op = tags.optString("operator").ifBlank { tags.optString("brand").ifBlank { tags.optString("network").ifBlank { "UK EV Point" } } }
+                    val siteName = tags.optString("name").ifBlank { tags.optString("addr:street").ifBlank { tags.optString("addr:city", "Public EV Bay") } }
+                    val postcode = tags.optString("addr:postcode", "")
+                    val outputStr = tags.optString("socket:type2_combo:output")
+                        .ifBlank { tags.optString("socket:chademo:output") }
+                        .ifBlank { tags.optString("socket:type2:output") }
+                        .ifBlank { tags.optString("capacity", "") }
+                    val parsedKw = Regex("([0-9]+)").find(outputStr)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        ?: if (tags.has("socket:type2_combo") || tags.has("socket:chademo")) 50 else 7
+                    val connLabels = mutableListOf<String>()
+                    if (tags.has("socket:type2_combo")) connLabels.add("CCS")
+                    if (tags.has("socket:chademo")) connLabels.add("CHAdeMO")
+                    if (tags.has("socket:type2") || connLabels.isEmpty()) connLabels.add("Type 2")
+                    val cap = tags.optString("capacity", "2").toIntOrNull() ?: 2
+                    list.add(EvCharger(
+                        id = "osm_${el.optLong("id", i.toLong())}",
+                        network = op,
+                        name = siteName,
+                        postcode = postcode,
+                        lat = cLat,
+                        lon = cLon,
+                        pricePenceKwh = estimateNetworkPence(op, parsedKw),
+                        maxKw = parsedKw,
+                        connectors = "${connLabels.joinToString(" • ")} (${parsedKw}kW)",
+                        baysLabel = "$cap bays • Open 24/7",
+                        updatedAt = "Live UK map • Est. tariff"
+                    ))
                 }
                 list
             }.getOrElse { emptyList() }
-            val effective = if (ocmList.isNotEmpty()) ocmList else sampleUkChargers(lat, lon)
+
+            val effective = if (liveList.isNotEmpty()) liveList else sampleUkChargers(lat, lon)
             cache[key] = now to effective
             effective
         }
+
         raw.map { ch -> ch.copy(distanceMiles = FuelRepository.haversineMiles(lat, lon, ch.lat, ch.lon)) }
-            .filter { ch -> ch.distanceMiles <= radiusMiles && if (slowOnly) ch.maxKw < 30 else (ch.maxKw >= 30 && (speed == ChargerSpeed.ALL || (speed == ChargerSpeed.ULTRA && ch.maxKw >= 150) || (speed == ChargerSpeed.RAPID && ch.maxKw in 30..149))) }
+            .filter { ch ->
+                ch.distanceMiles <= radiusMiles && if (slowOnly) {
+                    ch.maxKw < 30
+                } else {
+                    ch.maxKw >= 30 && (speed == ChargerSpeed.ALL || (speed == ChargerSpeed.ULTRA && ch.maxKw >= 150) || (speed == ChargerSpeed.RAPID && ch.maxKw in 30..149))
+                }
+            }
             .sortedWith(compareBy({ it.pricePenceKwh }, { it.distanceMiles }))
     }
 
@@ -244,26 +268,14 @@ object EvRepository {
     private fun sampleUkChargers(lat: Double, lon: Double): List<EvCharger> = listOf(
         EvCharger("ev_r1", "Tesla", "Supercharger Hub (Open to All)", "Local", lat + 0.014, lon - 0.012, 43.0, 250, "CCS (250kW)", "12 bays • Open 24/7", "Off-peak / Live tariff"),
         EvCharger("ev_r2", "Allego", "Retail & Leisure Park Hub", "Local", lat + 0.019, lon + 0.011, 59.0, 150, "CCS • Type 2 (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r3", "FOR EV", "Public Rapid Charging Bay", "Local", lat - 0.016, lon - 0.019, 64.0, 50, "CCS • CHAdeMO (50kW)", "2 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r4", "Wenea", "High Street Rapid Hub", "Local", lat + 0.024, lon - 0.021, 67.0, 100, "CCS (100kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r5", "GRIDSERVE", "Electric Highway Service Plaza", "Local", lat - 0.031, lon - 0.024, 69.0, 180, "CCS (180kW)", "6 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r6", "Moto Charge", "Motorway Services Rapid Hub", "Local", lat + 0.035, lon + 0.026, 69.0, 150, "CCS (150kW)", "6 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r7", "bp pulse", "BP Connect Forecourt Ultra-Rapid", "Local", lat - 0.025, lon + 0.017, 72.0, 150, "CCS • CHAdeMO (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r8", "Applegreen Fast Charge", "Service Area Ultra-Rapid", "Local", lat + 0.029, lon - 0.032, 73.0, 180, "CCS (180kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r9", "IONITY", "High-Power Corridor Plaza", "Local", lat - 0.038, lon - 0.015, 74.0, 350, "CCS (350kW)", "6 bays • Open 24/7", "Live tariff"),
-        EvCharger("ev_r10", "Fastned", "Solar Canopy Ultra-Rapid Hub", "Local", lat + 0.041, lon + 0.018, 74.0, 300, "CCS (300kW)", "6 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r11", "MFG EV Power", "Forecourt Ultra-Rapid Hub", "Local", lat + 0.038, lon - 0.029, 75.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r12", "Be.EV", "Community Ultra-Rapid Hub", "Local", lat - 0.022, lon + 0.031, 75.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r13", "evyve", "Pub & Retail Rapid Charger", "Local", lat + 0.027, lon + 0.029, 76.0, 75, "CCS (75kW)", "2 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r14", "Source EV", "Urban Ultra-Rapid Hub", "Local", lat - 0.033, lon + 0.022, 76.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r15", "Osprey Charging", "Retail Park Rapid Hub", "Local", lat + 0.031, lon - 0.018, 77.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r16", "PoGo Charge", "Commercial Rapid Point", "Local", lat - 0.028, lon - 0.034, 77.0, 100, "CCS (100kW)", "2 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r17", "Shell Recharge", "Shell Forecourt Ultra-Rapid", "Local", lat + 0.044, lon - 0.014, 78.0, 175, "CCS • CHAdeMO (175kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r18", "InstaVolt", "Drive-Thru Coffee Ultra-Rapid", "Local", lat - 0.042, lon + 0.033, 79.0, 160, "CCS (160kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_s1", "ChargePlace Scotland", "Public Town Car Park AC", "Local", lat + 0.012, lon + 0.009, 42.0, 22, "Type 2 (22kW)", "4 bays • Open 24/7", "Public tariff"),
-        EvCharger("ev_s2", "char.gy", "Residential Street Lamppost", "Local", lat - 0.011, lon - 0.008, 44.0, 7, "Type 2 (7kW)", "On-street • Night Saver 44p", "Night Saver 44p/kWh"),
-        EvCharger("ev_s3", "Pod Point", "Supermarket Destination Bay", "Local", lat - 0.018, lon + 0.015, 49.0, 22, "Type 2 (7–22kW)", "6 bays • Store hours", "Live tariff"),
-        EvCharger("ev_s4", "Connected Kerb", "On-Street Bollard Charger", "Local", lat + 0.017, lon - 0.016, 52.0, 7, "Type 2 (7kW)", "4 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_s5", "Arnold Clark Charge", "Branch Destination Charger", "Local", lat - 0.021, lon + 0.020, 55.0, 22, "Type 2 (22kW)", "4 bays • Branch hours", "Destination tariff")
+        EvCharger("ev_r3", "GRIDSERVE", "Electric Highway Service Plaza", "Local", lat - 0.031, lon - 0.024, 69.0, 180, "CCS (180kW)", "6 bays • Open 24/7", "Allstar accepted"),
+        EvCharger("ev_r4", "bp pulse", "BP Connect Forecourt Ultra-Rapid", "Local", lat - 0.025, lon + 0.017, 72.0, 150, "CCS • CHAdeMO (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
+        EvCharger("ev_r5", "MFG EV Power", "Forecourt Ultra-Rapid Hub", "Local", lat + 0.038, lon - 0.029, 75.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
+        EvCharger("ev_r6", "Osprey Charging", "Retail Park Rapid Hub", "Local", lat + 0.031, lon - 0.018, 77.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
+        EvCharger("ev_r7", "Shell Recharge", "Shell Forecourt Ultra-Rapid", "Local", lat + 0.044, lon - 0.014, 78.0, 175, "CCS • CHAdeMO (175kW)", "4 bays • Open 24/7", "Allstar accepted"),
+        EvCharger("ev_r8", "InstaVolt", "Drive-Thru Coffee Ultra-Rapid", "Local", lat - 0.042, lon + 0.033, 79.0, 160, "CCS (160kW)", "4 bays • Open 24/7", "Allstar accepted"),
+        EvCharger("ev_s1", "char.gy", "Residential Street Lamppost", "Local", lat - 0.011, lon - 0.008, 44.0, 7, "Type 2 (7kW)", "On-street • Night Saver 44p", "Night Saver 44p/kWh"),
+        EvCharger("ev_s2", "Pod Point", "Supermarket Destination Bay", "Local", lat - 0.018, lon + 0.015, 49.0, 22, "Type 2 (7–22kW)", "6 bays • Store hours", "Live tariff"),
+        EvCharger("ev_s3", "Connected Kerb", "On-Street Bollard Charger", "Local", lat + 0.017, lon - 0.016, 52.0, 7, "Type 2 (7kW)", "4 bays • Open 24/7", "Allstar accepted")
     )
 }
