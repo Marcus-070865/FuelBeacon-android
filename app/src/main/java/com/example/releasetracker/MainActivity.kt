@@ -230,9 +230,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(color = badgeBg, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(40.dp)) {
-                                        Box(contentAlignment = Alignment.Center) { Text(badgeText, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium) }
-                                    }
+                                    EvNetworkLogo(network = ch.network, fallbackBg = badgeBg, fallbackText = badgeText)
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text("${ch.network} — ${ch.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
@@ -336,5 +334,49 @@ private fun evBrandBadge(network: String): Pair<Color, String> {
         "evyve" in n -> Color(0xFFEA580C) to "EV"
         "source" in n -> Color(0xFF4F46E5) to "SRC"
         else -> Color(0xFF334155) to "⚡"
+    }
+}
+
+@Composable
+private fun EvNetworkLogo(network: String, fallbackBg: Color, fallbackText: String) {
+    val n = network.lowercase()
+    when {
+        "tesla" in n -> {
+            Surface(color = Color(0xFFDC2626), shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(42.dp)) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(9.dp)) {
+                    val w = size.width; val h = size.height
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(w * 0.12f, h * 0.18f)
+                        quadraticBezierTo(w * 0.50f, h * 0.04f, w * 0.88f, h * 0.18f)
+                        lineTo(w * 0.82f, h * 0.30f)
+                        quadraticBezierTo(w * 0.50f, h * 0.18f, w * 0.18f, h * 0.30f)
+                        close()
+                        moveTo(w * 0.42f, h * 0.28f)
+                        lineTo(w * 0.58f, h * 0.28f)
+                        lineTo(w * 0.50f, h * 0.92f)
+                        close()
+                    }
+                    drawPath(p, color = Color.White)
+                }
+            }
+        }
+        "bp" in n || "pulse" in n -> {
+            Surface(color = Color(0xFF064E3B), shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                        val c = center; val r = size.minDimension / 2f
+                        drawCircle(color = Color(0xFF16A34A), radius = r)
+                        drawCircle(color = Color(0xFFFACC15), radius = r * 0.68f)
+                        drawCircle(color = Color(0xFFFEF08A), radius = r * 0.42f)
+                    }
+                    Text("bp", color = Color(0xFF064E3B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        else -> {
+            Surface(color = fallbackBg, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) { Text(fallbackText, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium) }
+            }
+        }
     }
 }
