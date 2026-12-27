@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ private fun getLastKnownGps(context: Context): Pair<Double, Double>? {
 @Composable
 fun FuelBeaconApp(initialSessionId: String? = null) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     var appMode by remember { mutableIntStateOf(0) }
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
@@ -174,8 +176,22 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                 }
 
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = postcodeInput, onValueChange = { postcodeInput = it.uppercase() }, placeholder = { Text("UK postcode (e.g. NW1, MK1, LU1, OX1, GU1, NE1)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(
+                        value = postcodeInput,
+                        onValueChange = { postcodeInput = it.uppercase() },
+                        placeholder = { Text("UK postcode (e.g. NW1, MK1, LU1, OX1, GU1, NE1)") },
+                        singleLine = true,
+                        trailingIcon = {
+                            if (postcodeInput.isNotEmpty()) {
+                                IconButton(onClick = { postcodeInput = "" }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Clear postcode", tint = Color(0xFF94A3B8))
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
                     Button(onClick = {
+                        focusManager.clearFocus()
                         scope.launch {
                             val res = FuelRepository.geocodeUkPostcode(postcodeInput)
                             if (res != null) { coords = res; locationLabel = postcodeInput.trim().uppercase() }

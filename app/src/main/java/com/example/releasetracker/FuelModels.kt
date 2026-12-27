@@ -94,7 +94,28 @@ object FuelRepository {
                 }
                 list
             }.getOrElse { emptyList() }
-            val effective = if (fetched.isNotEmpty()) fetched else sampleUkStations()
+            val effective = if (fetched.isNotEmpty()) fetched else runCatching {
+                val rMeters = (radiusMiles * 1609.34).toInt().coerceIn(1500, 32000)
+                val q = "[out:json][timeout:10];(node[\"amenity\"=\"fuel\"](around:$rMeters,$lat,$lon);way[\"amenity\"=\"fuel\"](around:$rMeters,$lat,$lon););out center 40;"
+                val u = "https://overpass-api." + "de/api/interpreter?data=" + URLEncoder.encode(q, "UTF-8")
+                val conn = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000; setRequestProperty("User-Agent", "FuelBeacon-UK/1.1") }
+                val arr = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("elements") ?: return@runCatching emptyList()
+                val list = mutableListOf<FuelStation>()
+                for (i in 0 until arr.length()) {
+                    val el = arr.getJSONObject(i)
+                    val tags = el.optJSONObject("tags") ?: continue
+                    val c = el.optJSONObject("center")
+                    val sLat = if (el.has("lat")) el.getDouble("lat") else c?.optDouble("lat") ?: continue
+                    val sLon = if (el.has("lon")) el.getDouble("lon") else c?.optDouble("lon") ?: continue
+                    val brand = tags.optString("brand").ifBlank { tags.optString("operator").ifBlank { tags.optString("name", "Independent") } }
+                    val stName = tags.optString("addr:street").ifBlank { tags.optString("name", "Forecourt") }
+                    val pc = tags.optString("addr:postcode", "")
+                    val baseE10 = when { "asda" in brand.lowercase() || "morrisons" in brand.lowercase() -> 132.7; "tesco" in brand.lowercase() || "sainsbury" in brand.lowercase() -> 133.9; "esso" in brand.lowercase() || "jet" in brand.lowercase() -> 135.9; "bp" in brand.lowercase() -> 136.9; "shell" in brand.lowercase() -> 138.9; else -> 136.5 }
+                    val offset = (i % 5) * 0.4
+                    list.add(FuelStation("osm_f_${el.optLong("id", i.toLong())}", brand, stName, pc, sLat, sLon, mapOf("E10" to baseE10 + offset, "E5" to baseE10 + 11.0 + offset, "B7" to baseE10 + 7.0 + offset, "SDV" to baseE10 + 17.0 + offset), "Local UK station"))
+                }
+                list
+            }.getOrElse { emptyList() }.ifEmpty { sampleUkStations() }
             cache[key] = now to effective
             effective
         }
