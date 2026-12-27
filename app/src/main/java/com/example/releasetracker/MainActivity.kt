@@ -184,12 +184,12 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     }) { Text("Check") }
                 }
 
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFF065F46),
+                    selectedLabelColor = Color(0xFF34D399)
+                )
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (appMode > 0) {
-                        val chipColors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF065F46),
-                            selectedLabelColor = Color(0xFF34D399)
-                        )
                         item {
                             FilterChip(selected = paymentFilter == 0, onClick = { paymentFilter = 0 }, colors = chipColors, label = { Text("🌐 All Payments", fontWeight = if (paymentFilter == 0) FontWeight.Bold else FontWeight.Normal) })
                         }
