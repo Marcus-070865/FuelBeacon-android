@@ -23,12 +23,12 @@ data class FuelStation(
     val brand: String,
     val name: String,
     val postcode: String,
-    val locality: String = "",
     val lat: Double,
     val lon: Double,
     val prices: Map<String, Double>,
     val updatedAt: String,
-    val distanceMiles: Double = 0.0
+    val distanceMiles: Double = 0.0,
+    val locality: String = ""
 ) {
     fun priceFor(type: FuelType): Double? = prices[type.code]
 }
@@ -138,7 +138,6 @@ data class EvCharger(
     val network: String,
     val name: String,
     val postcode: String,
-    val locality: String = "",
     val lat: Double,
     val lon: Double,
     val pricePenceKwh: Double,
@@ -146,7 +145,8 @@ data class EvCharger(
     val connectors: String,
     val baysLabel: String,
     val updatedAt: String,
-    val distanceMiles: Double = 0.0
+    val distanceMiles: Double = 0.0,
+    val locality: String = ""
 ) {
     val acceptsBpPulse: Boolean get() = "bp" in network.lowercase() || "pulse" in network.lowercase()
     val acceptsAllstar: Boolean
