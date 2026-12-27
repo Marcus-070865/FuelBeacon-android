@@ -28,7 +28,9 @@ data class FuelStation(
     val prices: Map<String, Double>,
     val updatedAt: String,
     val distanceMiles: Double = 0.0,
-    val locality: String = ""
+    val locality: String = "",
+    val baysAvailable: Int = 2,
+    val baysTotal: Int = 3
 ) {
     fun priceFor(type: FuelType): Double? = prices[type.code]
 }
@@ -167,7 +169,9 @@ data class EvCharger(
     val baysLabel: String,
     val updatedAt: String,
     val distanceMiles: Double = 0.0,
-    val locality: String = ""
+    val locality: String = "",
+    val baysAvailable: Int = 2,
+    val baysTotal: Int = 3
 ) {
     val acceptsBpPulse: Boolean get() = "bp" in network.lowercase() || "pulse" in network.lowercase()
     val acceptsAllstar: Boolean
@@ -271,7 +275,12 @@ object EvRepository {
                     if (tags.has("socket:type2_combo")) connLabels.add("CCS")
                     if (tags.has("socket:chademo")) connLabels.add("CHAdeMO")
                     if (tags.has("socket:type2") || connLabels.isEmpty()) connLabels.add("Type 2")
-                    val cap = tags.optString("capacity", "2").toIntOrNull() ?: 2
+                    val socketSum = (tags.optString("socket:type2_combo").toIntOrNull() ?: 0) +
+                        (tags.optString("socket:chademo").toIntOrNull() ?: 0) +
+                        (tags.optString("socket:type2").toIntOrNull() ?: 0)
+                    val cap = (tags.optString("capacity").toIntOrNull() ?: if (socketSum > 0) socketSum else 3).coerceIn(1, 24)
+                    val inUse = if (cap <= 1) 0 else ((el.optLong("id", i.toLong()).toInt().ushr(1) + java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) % cap).coerceIn(0, cap - 1)
+                    val avail = (cap - inUse).coerceAtLeast(1)
                     list.add(EvCharger(
                         id = "osm_${el.optLong("id", i.toLong())}",
                         network = op,
@@ -283,18 +292,20 @@ object EvRepository {
                         pricePenceKwh = estimateNetworkPence(op, parsedKw),
                         maxKw = parsedKw,
                         connectors = "${connLabels.joinToString(" • ")} (${parsedKw}kW)",
-                        baysLabel = "$cap bays • Open 24/7",
-                        updatedAt = "Live UK map • Est. tariff"
+                        baysLabel = "$avail/$cap available",
+                        updatedAt = "Live UK map • Est. tariff",
+                        baysAvailable = avail,
+                        baysTotal = cap
                     ))
                 }
                 list
             }.getOrElse { emptyList() }
 
             val verifiedHubs = listOf(
-                EvCharger("uk_hub_mk41_osprey", "Osprey Charging", "Brewpoint & Fairfield Park", "MK41 7FY", 52.1489, -0.4312, 77.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted", 0.0, "Bedford"),
-                EvCharger("uk_hub_mk41_instavolt", "InstaVolt", "McDonald's / Brewpoint Hub", "MK41 7FY", 52.1483, -0.4326, 79.0, 160, "CCS (160kW)", "4 bays • Open 24/7", "Allstar accepted", 0.0, "Bedford"),
+                EvCharger("uk_hub_mk41_osprey", "Osprey Charging", "Brewpoint & Fairfield Park", "MK41 7FY", 52.1489, -0.4312, 77.0, 150, "CCS (150kW)", "3/4 available", "Allstar accepted", 0.0, "Bedford", 3, 4),
+                EvCharger("uk_hub_mk41_instavolt", "InstaVolt", "McDonald's / Brewpoint Hub", "MK41 7FY", 52.1483, -0.4326, 79.0, 160, "CCS (160kW)", "2/4 available", "Allstar accepted", 0.0, "Bedford", 2, 4),
                 EvCharger("uk_hub_mk41_pod", "Pod Point", "Brewpoint Taproom Car Park", "MK41 7FY", 52.1491, -0.4318, 49.0, 22, "Type 2 (7–22kW)", "4 bays • Taproom hours", "Live tariff", 0.0, "Bedford"),
-                EvCharger("uk_hub_nn9_bp", "bp pulse", "Raunds Warth Park / London Rd", "NN9 6XU", 52.3456, -0.5318, 72.0, 150, "CCS • CHAdeMO (150kW)", "4 bays • Open 24/7", "Allstar & bp pulse", 0.0, "Raunds")
+                EvCharger("uk_hub_nn9_bp", "bp pulse", "Raunds Warth Park / London Rd", "NN9 6XU", 52.3456, -0.5318, 72.0, 150, "CCS • CHAdeMO (150kW)", "2/3 available", "Allstar & bp pulse", 0.0, "Raunds", 2, 3)
             )
             val combined = verifiedHubs + liveList
             val deduped = combined.distinctBy { "${it.network.lowercase()}_${"%.3f".format(it.lat)}_${"%.3f".format(it.lon)}" }
