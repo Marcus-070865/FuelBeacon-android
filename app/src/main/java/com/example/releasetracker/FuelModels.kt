@@ -29,16 +29,6 @@ data class FuelStation(
     val updatedAt: String,
     val distanceMiles: Double = 0.0
 ) {
-    val acceptsAllstar: Boolean
-        get() {
-            val n = network.lowercase()
-            return listOf(
-                "allstar", "bp", "pulse", "allego", "gridserve", "osprey", "mfg",
-                "instavolt", "shell", "geniepoint", "connected kerb", "fastned",
-                "raw charging", "mer", "pogo", "be.ev", "evbox", "swarco", "char.gy"
-            ).any { it in n }
-        }
-} {
     fun priceFor(type: FuelType): Double? = prices[type.code]
 }
 
@@ -135,7 +125,6 @@ object FuelRepository {
         FuelStation("uk_7", "Shell", "A45 Higham Ferrers", "NN10 8HZ", 52.3060, -0.5910, mapOf("E10" to 138.9, "E5" to 152.9, "B7" to 145.9, "SDV" to 157.9), "Updated today")
     )
 }
-
 
 enum class ChargerSpeed(val code: String, val label: String, val minKw: Int) {
     ALL("ALL", "All Speeds", 0),
