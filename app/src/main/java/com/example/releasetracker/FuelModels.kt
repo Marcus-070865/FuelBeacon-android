@@ -208,15 +208,25 @@ object EvRepository {
                     val center = el.optJSONObject("center")
                     val cLat = if (el.has("lat")) el.getDouble("lat") else center?.optDouble("lat") ?: continue
                     val cLon = if (el.has("lon")) el.getDouble("lon") else center?.optDouble("lon") ?: continue
-                    val op = tags.optString("operator").ifBlank { tags.optString("brand").ifBlank { tags.optString("network").ifBlank { "UK EV Point" } } }
-                    val siteName = tags.optString("name").ifBlank { tags.optString("addr:street").ifBlank { tags.optString("addr:city", "Public EV Bay") } }
+                    val rawName = tags.optString("name")
+                    val op = tags.optString("operator").ifBlank { tags.optString("brand").ifBlank { tags.optString("network").ifBlank {
+                        if (rawName.contains("bp", true) || rawName.contains("pulse", true)) "bp pulse"
+                        else if (rawName.contains("tesla", true)) "Tesla"
+                        else if (rawName.contains("allego", true)) "Allego"
+                        else if (rawName.contains("gridserve", true)) "GRIDSERVE"
+                        else if (rawName.contains("instavolt", true)) "InstaVolt"
+                        else if (rawName.contains("osprey", true)) "Osprey Charging"
+                        else if (rawName.contains("pod", true)) "Pod Point"
+                        else "UK EV Point"
+                    } } }
+                    val siteName = rawName.ifBlank { tags.optString("addr:street").ifBlank { tags.optString("addr:place").ifBlank { tags.optString("addr:city", "Public EV Bay") } } }
                     val postcode = tags.optString("addr:postcode", "")
                     val outputStr = tags.optString("socket:type2_combo:output")
                         .ifBlank { tags.optString("socket:chademo:output") }
                         .ifBlank { tags.optString("socket:type2:output") }
-                        .ifBlank { tags.optString("capacity", "") }
+                    val isRapidBrand = listOf("bp", "pulse", "gridserve", "instavolt", "allego", "osprey", "ionity", "fastned", "mfg", "shell", "tesla", "be.ev", "applegreen", "evyve", "pogo").any { it in op.lowercase() || it in rawName.lowercase() }
                     val parsedKw = Regex("([0-9]+)").find(outputStr)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                        ?: if (tags.has("socket:type2_combo") || tags.has("socket:chademo")) 50 else 7
+                        ?: if (tags.has("socket:type2_combo") || tags.has("socket:chademo") || isRapidBrand) 50 else 7
                     val connLabels = mutableListOf<String>()
                     if (tags.has("socket:type2_combo")) connLabels.add("CCS")
                     if (tags.has("socket:chademo")) connLabels.add("CHAdeMO")

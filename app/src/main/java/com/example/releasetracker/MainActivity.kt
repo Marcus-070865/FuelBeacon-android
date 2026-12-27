@@ -70,8 +70,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     var appMode by remember { mutableIntStateOf(0) }
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
     var selectedSpeed by remember { mutableStateOf(ChargerSpeed.ALL) }
-    var allstarOnly by remember { mutableStateOf(false) }
-    var bpPulseOnly by remember { mutableStateOf(false) }
+    var paymentFilter by remember { mutableIntStateOf(0) }
     var radiusMiles by remember { mutableDoubleStateOf(5.0) }
     var postcodeInput by remember { mutableStateOf("") }
     var locationLabel by remember { mutableStateOf("UK Local Area") }
@@ -121,9 +120,13 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     val displayedStations = remember(stations, selectedTab, savedIds) {
         if (selectedTab == 1) stations.filter { savedIds.contains(it.id) } else stations
     }
-    val displayedChargers = remember(chargers, selectedTab, savedIds, allstarOnly, bpPulseOnly) {
+    val displayedChargers = remember(chargers, selectedTab, savedIds, paymentFilter) {
         val base = if (selectedTab == 1) chargers.filter { savedIds.contains(it.id) } else chargers
-        base.filter { (!allstarOnly || it.acceptsAllstar) && (!bpPulseOnly || it.acceptsBpPulse) }
+        when (paymentFilter) {
+            1 -> base.filter { it.acceptsAllstar }
+            2 -> base.filter { it.acceptsBpPulse }
+            else -> base
+        }
     }
     val avgFuelPrice = remember(displayedStations, selectedFuel) {
         val prices = displayedStations.mapNotNull { it.priceFor(selectedFuel) }
@@ -184,10 +187,13 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (appMode > 0) {
                         item {
-                            FilterChip(selected = allstarOnly, onClick = { allstarOnly = !allstarOnly }, label = { Text("💳 Allstar") })
+                            FilterChip(selected = paymentFilter == 0, onClick = { paymentFilter = 0 }, label = { Text("🌐 All Payments") })
                         }
                         item {
-                            FilterChip(selected = bpPulseOnly, onClick = { bpPulseOnly = !bpPulseOnly }, label = { Text("🟢 bp pulse") })
+                            FilterChip(selected = paymentFilter == 1, onClick = { paymentFilter = 1 }, label = { Text("💳 Allstar") })
+                        }
+                        item {
+                            FilterChip(selected = paymentFilter == 2, onClick = { paymentFilter = 2 }, label = { Text("🟢 bp pulse") })
                         }
                         if (appMode == 1) {
                             items(ChargerSpeed.entries) { sp ->
