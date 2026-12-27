@@ -71,6 +71,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
     var selectedSpeed by remember { mutableStateOf(ChargerSpeed.ALL) }
     var allstarOnly by remember { mutableStateOf(false) }
+    var bpPulseOnly by remember { mutableStateOf(false) }
     var radiusMiles by remember { mutableDoubleStateOf(5.0) }
     var postcodeInput by remember { mutableStateOf("") }
     var locationLabel by remember { mutableStateOf("UK Local Area") }
@@ -120,9 +121,9 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     val displayedStations = remember(stations, selectedTab, savedIds) {
         if (selectedTab == 1) stations.filter { savedIds.contains(it.id) } else stations
     }
-    val displayedChargers = remember(chargers, selectedTab, savedIds, allstarOnly) {
+    val displayedChargers = remember(chargers, selectedTab, savedIds, allstarOnly, bpPulseOnly) {
         val base = if (selectedTab == 1) chargers.filter { savedIds.contains(it.id) } else chargers
-        if (allstarOnly) base.filter { it.acceptsAllstar } else base
+        base.filter { (!allstarOnly || it.acceptsAllstar) && (!bpPulseOnly || it.acceptsBpPulse) }
     }
     val avgFuelPrice = remember(displayedStations, selectedFuel) {
         val prices = displayedStations.mapNotNull { it.priceFor(selectedFuel) }
@@ -184,6 +185,9 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     if (appMode > 0) {
                         item {
                             FilterChip(selected = allstarOnly, onClick = { allstarOnly = !allstarOnly }, label = { Text("💳 Allstar") })
+                        }
+                        item {
+                            FilterChip(selected = bpPulseOnly, onClick = { bpPulseOnly = !bpPulseOnly }, label = { Text("🟢 bp pulse") })
                         }
                         if (appMode == 1) {
                             items(ChargerSpeed.entries) { sp ->

@@ -146,6 +146,7 @@ data class EvCharger(
     val updatedAt: String,
     val distanceMiles: Double = 0.0
 ) {
+    val acceptsBpPulse: Boolean get() = "bp" in network.lowercase() || "pulse" in network.lowercase()
     val acceptsAllstar: Boolean
         get() {
             val n = network.lowercase()
@@ -269,7 +270,7 @@ object EvRepository {
         EvCharger("ev_r1", "Tesla", "Supercharger Hub (Open to All)", "Local", lat + 0.014, lon - 0.012, 43.0, 250, "CCS (250kW)", "12 bays • Open 24/7", "Off-peak / Live tariff"),
         EvCharger("ev_r2", "Allego", "Retail & Leisure Park Hub", "Local", lat + 0.019, lon + 0.011, 59.0, 150, "CCS • Type 2 (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
         EvCharger("ev_r3", "GRIDSERVE", "Electric Highway Service Plaza", "Local", lat - 0.031, lon - 0.024, 69.0, 180, "CCS (180kW)", "6 bays • Open 24/7", "Allstar accepted"),
-        EvCharger("ev_r4", "bp pulse", "BP Connect Forecourt Ultra-Rapid", "Local", lat - 0.025, lon + 0.017, 72.0, 150, "CCS • CHAdeMO (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
+        EvCharger("ev_r4", "bp pulse", "BP Connect Forecourt Ultra-Rapid", "Local", lat - 0.025, lon + 0.017, 72.0, 150, "CCS • CHAdeMO (150kW)", "4 bays • Open 24/7", "Allstar & bp pulse"),
         EvCharger("ev_r5", "MFG EV Power", "Forecourt Ultra-Rapid Hub", "Local", lat + 0.038, lon - 0.029, 75.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
         EvCharger("ev_r6", "Osprey Charging", "Retail Park Rapid Hub", "Local", lat + 0.031, lon - 0.018, 77.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted"),
         EvCharger("ev_r7", "Shell Recharge", "Shell Forecourt Ultra-Rapid", "Local", lat + 0.044, lon - 0.014, 78.0, 175, "CCS • CHAdeMO (175kW)", "4 bays • Open 24/7", "Allstar accepted"),
