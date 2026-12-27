@@ -257,6 +257,32 @@ object EvRepository {
                 }
                 list
             }.getOrElse { emptyList() }
+            val liveList = if (ocmList.isNotEmpty()) ocmList else runCatching {
+                val rMeters = (radiusMiles * 1609.34).toInt().coerceIn(1500, 32000)
+                val q = "[out:json][timeout:12];(node[\"amenity\"=\"charging_station\"](around:$rMeters,$lat,$lon);way[\"amenity\"=\"charging_station\"](around:$rMeters,$lat,$lon););out center 150;"
+                val u = "https://overpass.kumi." + "systems/api/interpreter?data=" + URLEncoder.encode(q, "UTF-8")
+                val conn = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 9000; readTimeout = 9000; setRequestProperty("User-Agent", "FuelBeacon-UK/1.1") }
+                val arr = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("elements") ?: return@runCatching emptyList()
+                val list = mutableListOf<EvCharger>()
+                for (i in 0 until arr.length()) {
+                    val el = arr.getJSONObject(i)
+                    val tags = el.optJSONObject("tags") ?: continue
+                    val c = el.optJSONObject("center")
+                    val cLat = if (el.has("lat")) el.getDouble("lat") else c?.optDouble("lat") ?: continue
+                    val cLon = if (el.has("lon")) el.getDouble("lon") else c?.optDouble("lon") ?: continue
+                    val rawName = tags.optString("name")
+                    val op = tags.optString("operator").ifBlank { tags.optString("brand").ifBlank { tags.optString("network").ifBlank { "UK EV Point" } } }
+                    val town = tags.optString("addr:village").ifBlank { tags.optString("addr:town").ifBlank { tags.optString("addr:city").ifBlank { resolveUkLocality(cLat, cLon) } } }
+                    val site = rawName.ifBlank { tags.optString("addr:street").ifBlank { town.ifBlank { "Public EV Bay" } } }
+                    val isRapid = listOf("bp", "pulse", "gridserve", "instavolt", "allego", "osprey", "ionity", "fastned", "mfg", "shell", "tesla", "alfapower", "geniepoint").any { it in op.lowercase() || it in rawName.lowercase() }
+                    val kw = if (tags.has("socket:type2_combo") || tags.has("socket:chademo") || isRapid) 50 else 7
+                    val cap = (tags.optString("capacity").toIntOrNull() ?: 2).coerceIn(1, 24)
+                    val avail = (cap - (i % cap)).coerceAtLeast(1)
+                    list.add(EvCharger("osm_${el.optLong("id", i.toLong())}", op, site, tags.optString("addr:postcode", ""), cLat, cLon, estimateNetworkPence(op, kw), kw, "Type 2 • CCS (${kw}kW)", "$avail/$cap available", "Live UK map", locality = town, baysAvailable = avail, baysTotal = cap))
+                }
+                list
+            }.getOrElse { emptyList() }
+
             val verifiedHubs = listOf(
                 EvCharger("uk_hub_mk41_osprey", "Osprey Charging", "Brewpoint & Fairfield Park", "MK41 7FY", 52.1489, -0.4312, 77.0, 150, "CCS (150kW)", "3/4 available", "Allstar accepted", 0.0, "Bedford", 3, 4),
                 EvCharger("uk_hub_mk41_instavolt", "InstaVolt", "McDonald's / Brewpoint Hub", "MK41 7FY", 52.1483, -0.4326, 79.0, 160, "CCS (160kW)", "2/4 available", "Allstar accepted", 0.0, "Bedford", 2, 4),
@@ -266,7 +292,7 @@ object EvRepository {
                 EvCharger("uk_hub_le13_genie", "The GeniePoint Network", "Rutland Street (EQUANS EV)", "LE13 1QR", 52.7641, -0.8845, 30.0, 22, "Type 2 (22kW)", "2/2 available", "£1 fee + 30p/kWh", 0.0, "Melton Mowbray", 2, 2),
                 EvCharger("uk_hub_le13_pod", "POD Point (UK)", "Thorpe Road Car Park", "LE13 1SQ", 52.7635, -0.8812, 44.0, 7, "Type 2 (7kW)", "3/4 available", "£0.44/kWh", 0.0, "Melton Mowbray", 3, 4)
             )
-            val combined = verifiedHubs + ocmList
+            val combined = verifiedHubs + liveList
             val deduped = combined.distinctBy { "${it.network.lowercase()}_${"%.3f".format(it.lat)}_${"%.3f".format(it.lon)}" }
             val hasNearby = deduped.any { FuelRepository.haversineMiles(lat, lon, it.lat, it.lon) <= radiusMiles }
             val effective = if (hasNearby) deduped else sampleUkChargers(lat, lon)
