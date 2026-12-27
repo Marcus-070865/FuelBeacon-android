@@ -15,10 +15,10 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.marksmobile.matchpulse"
+        applicationId = "com.beacon.fuelbeacon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
+        versionCode = 16
         versionName = "1.1"
 
         val tmdbKey = System.getenv("TMDB_API_KEY")
