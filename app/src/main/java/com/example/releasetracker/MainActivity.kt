@@ -201,7 +201,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     Text("📍 $locationLabel • Lowest First", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(3.0, 5.0, 10.0, 20.0).forEach { r ->
-                            FilterChip(selected = radiusMiles == r, onClick = { radiusMiles = r }, label = { Text("${r.toInt()}mi", style = MaterialTheme.typography.labelSmall) })
+                            FilterChip(selected = radiusMiles == r, onClick = { radiusMiles = r }, label = { Text("${r.toInt()}mi", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) })
                         }
                     }
                 }
