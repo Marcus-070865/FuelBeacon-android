@@ -189,6 +189,22 @@ object EvRepository {
         }
     }
 
+    private val localityCache = mutableMapOf<String, String>()
+
+    private fun resolveUkLocality(lat: Double, lon: Double): String {
+        val k = "${"%.3f".format(lat)}_${"%.3f".format(lon)}"
+        localityCache[k]?.let { return it }
+        val found = runCatching {
+            val u = "https://api.postcodes." + "io/postcodes?lon=$lon&lat=$lat&limit=1"
+            val conn = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 4000 }
+            val res = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("result")?.optJSONObject(0) ?: return@runCatching ""
+            res.optString("parish").ifBlank { res.optString("admin_ward").ifBlank { res.optString("admin_district", "") } }
+                .substringBefore(",").substringBefore(" Ward").trim()
+        }.getOrDefault("")
+        localityCache[k] = found
+        return found
+    }
+
     suspend fun fetchNearbyChargers(lat: Double, lon: Double, radiusMiles: Double, slowOnly: Boolean, speed: ChargerSpeed): List<EvCharger> = withContext(Dispatchers.IO) {
         val key = "${"%.2f".format(lat)}_${"%.2f".format(lon)}_$radiusMiles"
         val now = System.currentTimeMillis()
@@ -221,7 +237,7 @@ object EvRepository {
                         else if (rawName.contains("pod", true)) "Pod Point"
                         else "UK EV Point"
                     } } }
-                    val locality = tags.optString("addr:village").ifBlank { tags.optString("addr:town").ifBlank { tags.optString("addr:suburb").ifBlank { tags.optString("addr:city", "") } } }
+                    val locality = tags.optString("addr:village").ifBlank { tags.optString("addr:town").ifBlank { tags.optString("addr:suburb").ifBlank { tags.optString("addr:city").ifBlank { resolveUkLocality(cLat, cLon) } } } }
                     val siteName = rawName.ifBlank { tags.optString("addr:street").ifBlank { tags.optString("addr:place").ifBlank { locality.ifBlank { "Public EV Bay" } } } }
                     val postcode = tags.optString("addr:postcode", "")
                     val outputStr = tags.optString("socket:type2_combo:output")
@@ -253,7 +269,8 @@ object EvRepository {
                 list
             }.getOrElse { emptyList() }
 
-            val effective = if (liveList.isNotEmpty()) liveList else sampleUkChargers(lat, lon)
+            val deduped = liveList.distinctBy { "${it.network.lowercase()}_${"%.3f".format(it.lat)}_${"%.3f".format(it.lon)}" }
+            val effective = if (deduped.isNotEmpty()) deduped else sampleUkChargers(lat, lon)
             cache[key] = now to effective
             effective
         }

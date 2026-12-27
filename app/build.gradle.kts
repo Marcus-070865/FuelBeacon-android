@@ -18,7 +18,7 @@ android {
         applicationId = "com.beacon.fuelbeacon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
+        versionCode = 25
         versionName = "1.1"
 
         val tmdbKey = System.getenv("TMDB_API_KEY")
