@@ -70,6 +70,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     var isEvMode by remember { mutableStateOf(false) }
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
     var selectedSpeed by remember { mutableStateOf(ChargerSpeed.ALL) }
+    var allstarOnly by remember { mutableStateOf(false) }
     var radiusMiles by remember { mutableDoubleStateOf(10.0) }
     var postcodeInput by remember { mutableStateOf("") }
     var locationLabel by remember { mutableStateOf("UK Local Area") }
@@ -119,8 +120,9 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     val displayedStations = remember(stations, selectedTab, savedIds) {
         if (selectedTab == 1) stations.filter { savedIds.contains(it.id) } else stations
     }
-    val displayedChargers = remember(chargers, selectedTab, savedIds) {
-        if (selectedTab == 1) chargers.filter { savedIds.contains(it.id) } else chargers
+    val displayedChargers = remember(chargers, selectedTab, savedIds, allstarOnly) {
+        val base = if (selectedTab == 1) chargers.filter { savedIds.contains(it.id) } else chargers
+        if (allstarOnly) base.filter { it.acceptsAllstar } else base
     }
     val avgFuelPrice = remember(displayedStations, selectedFuel) {
         val prices = displayedStations.mapNotNull { it.priceFor(selectedFuel) }
@@ -180,6 +182,9 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
 
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isEvMode) {
+                        item {
+                            FilterChip(selected = allstarOnly, onClick = { allstarOnly = !allstarOnly }, label = { Text("💳 Allstar") })
+                        }
                         items(ChargerSpeed.entries) { sp ->
                             FilterChip(selected = selectedSpeed == sp, onClick = { selectedSpeed = sp }, label = { Text(sp.label) })
                         }
@@ -224,7 +229,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("${ch.network} — ${ch.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                                        Text("${ch.connectors} • ${ch.baysLabel} • ${"%.1f".format(ch.distanceMiles)} mi", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                                        Text("${if (ch.acceptsAllstar) "💳 Allstar • " else ""}${ch.connectors} • ${ch.baysLabel} • ${"%.1f".format(ch.distanceMiles)} mi", style = MaterialTheme.typography.labelSmall, color = if (ch.acceptsAllstar) Color(0xFF34D399) else Color(0xFF94A3B8))
                                     }
                                     Surface(color = Color(0xFF065F46), shape = RoundedCornerShape(8.dp)) {
                                         Text("%.0fp/kWh".format(ch.pricePenceKwh), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF38BDF8))

@@ -29,6 +29,16 @@ data class FuelStation(
     val updatedAt: String,
     val distanceMiles: Double = 0.0
 ) {
+    val acceptsAllstar: Boolean
+        get() {
+            val n = network.lowercase()
+            return listOf(
+                "allstar", "bp", "pulse", "allego", "gridserve", "osprey", "mfg",
+                "instavolt", "shell", "geniepoint", "connected kerb", "fastned",
+                "raw charging", "mer", "pogo", "be.ev", "evbox", "swarco", "char.gy"
+            ).any { it in n }
+        }
+} {
     fun priceFor(type: FuelType): Double? = prices[type.code]
 }
 
@@ -147,7 +157,17 @@ data class EvCharger(
     val baysLabel: String,
     val updatedAt: String,
     val distanceMiles: Double = 0.0
-)
+) {
+    val acceptsAllstar: Boolean
+        get() {
+            val n = network.lowercase()
+            return listOf(
+                "allstar", "bp", "pulse", "allego", "gridserve", "osprey", "mfg",
+                "instavolt", "shell", "geniepoint", "connected kerb", "fastned",
+                "raw charging", "mer", "pogo", "be.ev", "evbox", "swarco", "char.gy"
+            ).any { it in n }
+        }
+}
 
 object EvRepository {
     private val cache = mutableMapOf<String, Pair<Long, List<EvCharger>>>()
