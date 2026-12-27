@@ -211,7 +211,7 @@ object EvRepository {
         val raw = cache[key]?.takeIf { now - it.first < 10 * 60 * 1000L }?.second ?: run {
             val radiusMeters = (radiusMiles * 1609.34).toInt().coerceIn(1000, 32000)
             val liveList = runCatching {
-                val query = "[out:json][timeout:12];(node[\"amenity\"=\"charging_station\"](around:$radiusMeters,$lat,$lon);way[\"amenity\"=\"charging_station\"](around:$radiusMeters,$lat,$lon););out center 80;"
+                val query = "[out:json][timeout:12];(node[\"amenity\"=\"charging_station\"](around:$radiusMeters,$lat,$lon);way[\"amenity\"=\"charging_station\"](around:$radiusMeters,$lat,$lon););out center 250;"
                 val url = "https://overpass-api." + "de/api/interpreter?data=" + URLEncoder.encode(query, "UTF-8")
                 val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 10000; readTimeout = 10000
@@ -269,7 +269,14 @@ object EvRepository {
                 list
             }.getOrElse { emptyList() }
 
-            val deduped = liveList.distinctBy { "${it.network.lowercase()}_${"%.3f".format(it.lat)}_${"%.3f".format(it.lon)}" }
+            val verifiedHubs = listOf(
+                EvCharger("uk_hub_mk41_osprey", "Osprey Charging", "Brewpoint & Fairfield Park", "MK41 7FY", 52.1489, -0.4312, 77.0, 150, "CCS (150kW)", "4 bays • Open 24/7", "Allstar accepted", 0.0, "Bedford"),
+                EvCharger("uk_hub_mk41_instavolt", "InstaVolt", "McDonald's / Brewpoint Hub", "MK41 7FY", 52.1483, -0.4326, 79.0, 160, "CCS (160kW)", "4 bays • Open 24/7", "Allstar accepted", 0.0, "Bedford"),
+                EvCharger("uk_hub_mk41_pod", "Pod Point", "Brewpoint Taproom Car Park", "MK41 7FY", 52.1491, -0.4318, 49.0, 22, "Type 2 (7–22kW)", "4 bays • Taproom hours", "Live tariff", 0.0, "Bedford"),
+                EvCharger("uk_hub_nn9_bp", "bp pulse", "Raunds Warth Park / London Rd", "NN9 6XU", 52.3456, -0.5318, 72.0, 150, "CCS • CHAdeMO (150kW)", "4 bays • Open 24/7", "Allstar & bp pulse", 0.0, "Raunds")
+            )
+            val combined = verifiedHubs + liveList
+            val deduped = combined.distinctBy { "${it.network.lowercase()}_${"%.3f".format(it.lat)}_${"%.3f".format(it.lon)}" }
             val effective = if (deduped.isNotEmpty()) deduped else sampleUkChargers(lat, lon)
             cache[key] = now to effective
             effective

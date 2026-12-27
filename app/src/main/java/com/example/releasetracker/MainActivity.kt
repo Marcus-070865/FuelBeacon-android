@@ -186,14 +186,18 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
 
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (appMode > 0) {
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF065F46),
+                            selectedLabelColor = Color(0xFF34D399)
+                        )
                         item {
-                            FilterChip(selected = paymentFilter == 0, onClick = { paymentFilter = 0 }, label = { Text("🌐 All Payments") })
+                            FilterChip(selected = paymentFilter == 0, onClick = { paymentFilter = 0 }, colors = chipColors, label = { Text("🌐 All Payments", fontWeight = if (paymentFilter == 0) FontWeight.Bold else FontWeight.Normal) })
                         }
                         item {
-                            FilterChip(selected = paymentFilter == 1, onClick = { paymentFilter = 1 }, label = { Text("💳 Allstar") })
+                            FilterChip(selected = paymentFilter == 1, onClick = { paymentFilter = 1 }, colors = chipColors, label = { Text("💳 Allstar", fontWeight = if (paymentFilter == 1) FontWeight.Bold else FontWeight.Normal) })
                         }
                         item {
-                            FilterChip(selected = paymentFilter == 2, onClick = { paymentFilter = 2 }, label = { Text("🟢 bp pulse") })
+                            FilterChip(selected = paymentFilter == 2, onClick = { paymentFilter = 2 }, colors = chipColors, label = { Text("🟢 bp pulse", fontWeight = if (paymentFilter == 2) FontWeight.Bold else FontWeight.Normal) })
                         }
                         if (appMode == 1) {
                             items(ChargerSpeed.entries) { sp ->
