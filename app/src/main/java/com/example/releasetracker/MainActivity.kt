@@ -67,7 +67,7 @@ private fun getLastKnownGps(context: Context): Pair<Double, Double>? {
 fun FuelBeaconApp(initialSessionId: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var isEvMode by remember { mutableStateOf(false) }
+    var appMode by remember { mutableIntStateOf(0) }
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
     var selectedSpeed by remember { mutableStateOf(ChargerSpeed.ALL) }
     var allstarOnly by remember { mutableStateOf(false) }
@@ -107,10 +107,10 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
         if (TrialManager.hasProAccess(context)) action() else lockedFeature = feature
     }
 
-    LaunchedEffect(coords, radiusMiles, selectedFuel, selectedSpeed, isEvMode) {
+    LaunchedEffect(coords, radiusMiles, selectedFuel, selectedSpeed, appMode) {
         isLoading = true
-        if (isEvMode) {
-            chargers = EvRepository.fetchNearbyChargers(coords.first, coords.second, radiusMiles, selectedSpeed)
+        if (appMode > 0) {
+            chargers = EvRepository.fetchNearbyChargers(coords.first, coords.second, radiusMiles, appMode == 2, selectedSpeed)
         } else {
             stations = FuelRepository.fetchNearbyStations(coords.first, coords.second, radiusMiles, selectedFuel)
         }
@@ -141,7 +141,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                         Text("FuelBeacon", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color(0xFF10B981), modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }))
                         Spacer(Modifier.width(8.dp))
                         Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(6.dp)) {
-                            Text(if (isEvMode) "UK EV" else "UK PUMPS", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
+                            Text(when (appMode) { 1 -> "RAPID EV"; 2 -> "STREET EV"; else -> "UK PUMPS" }, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
                         }
                         if (isPro) {
                             Spacer(Modifier.width(6.dp))
@@ -163,10 +163,10 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     }) { Icon(Icons.Default.MyLocation, contentDescription = "Use GPS Location", tint = Color(0xFF38BDF8)) }
                 }
 
-                // 1-Tap Fuel Pumps vs EV Chargers Toggle
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !isEvMode, onClick = { isEvMode = false }, label = { Text("⛽ Fuel Pumps") }, modifier = Modifier.weight(1f))
-                    FilterChip(selected = isEvMode, onClick = { isEvMode = true }, label = { Text("⚡ EV Chargers") }, modifier = Modifier.weight(1f))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { FilterChip(selected = appMode == 0, onClick = { appMode = 0 }, label = { Text("⛽ Fuel Pumps") }) }
+                    item { FilterChip(selected = appMode == 1, onClick = { appMode = 1 }, label = { Text("⚡ Rapid EV (30kW+)") }) }
+                    item { FilterChip(selected = appMode == 2, onClick = { appMode = 2 }, label = { Text("🔌 Street & Dest (<30kW)") }) }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,12 +181,14 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                 }
 
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (isEvMode) {
+                    if (appMode > 0) {
                         item {
                             FilterChip(selected = allstarOnly, onClick = { allstarOnly = !allstarOnly }, label = { Text("💳 Allstar") })
                         }
-                        items(ChargerSpeed.entries) { sp ->
-                            FilterChip(selected = selectedSpeed == sp, onClick = { selectedSpeed = sp }, label = { Text(sp.label) })
+                        if (appMode == 1) {
+                            items(ChargerSpeed.entries) { sp ->
+                                FilterChip(selected = selectedSpeed == sp, onClick = { selectedSpeed = sp }, label = { Text(sp.label) })
+                            }
                         }
                     } else {
                         items(FuelType.entries) { ft ->
@@ -207,26 +209,31 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
         },
         bottomBar = {
             NavigationBar(containerColor = Color(0xFF0F172A)) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(if (isEvMode) Icons.Default.EvStation else Icons.Default.LocalGasStation, contentDescription = "Cheapest Nearby") }, label = { Text("Cheapest Nearby") })
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(if (appMode > 0) Icons.Default.EvStation else Icons.Default.LocalGasStation, contentDescription = "Cheapest Nearby") }, label = { Text("Cheapest Nearby") })
                 NavigationBarItem(selected = selectedTab == 1, onClick = { requirePro("Saved Stations") { selectedTab = 1 } }, icon = { Icon(Icons.Default.Star, contentDescription = "Saved") }, label = { Text("Saved (${savedIds.size})") })
             }
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            val isEmpty = if (isEvMode) displayedChargers.isEmpty() else displayedStations.isEmpty()
+            val isEmpty = if (appMode > 0) displayedChargers.isEmpty() else displayedStations.isEmpty()
             when {
                 isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF10B981))
                 isEmpty -> Text(
                     if (selectedTab == 1) "Tap the star on any station or charger to save it here." else "None found within ${radiusMiles.toInt()} miles.",
                     Modifier.align(Alignment.Center).padding(24.dp), color = Color.LightGray, textAlign = TextAlign.Center
                 )
-                isEvMode -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                appMode > 0 -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(displayedChargers, key = { it.id }) { ch ->
                         val savings40Kwh = ((avgEvPrice - ch.pricePenceKwh) * 0.40).coerceAtLeast(0.0)
                         val isSaved = savedIds.contains(ch.id)
+                        val (badgeBg, badgeText) = evBrandBadge(ch.network)
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(color = badgeBg, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(40.dp)) {
+                                        Box(contentAlignment = Alignment.Center) { Text(badgeText, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium) }
+                                    }
+                                    Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text("${ch.network} — ${ch.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
                                         Text("${if (ch.acceptsAllstar) "💳 Allstar • " else ""}${ch.connectors} • ${ch.baysLabel} • ${"%.1f".format(ch.distanceMiles)} mi", style = MaterialTheme.typography.labelSmall, color = if (ch.acceptsAllstar) Color(0xFF34D399) else Color(0xFF94A3B8))
@@ -300,4 +307,34 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     }
     bannerMsg?.let { msg -> AlertDialog(onDismissRequest = { bannerMsg = null }, title = { Text("FuelBeacon") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { bannerMsg = null }) { Text("OK") } }) }
     lockedFeature?.let { feat -> ProUnlockDialog(featureName = feat, onUnlocked = { isPro = true }, onDismiss = { lockedFeature = null }) }
+}
+
+private fun evBrandBadge(network: String): Pair<Color, String> {
+    val n = network.lowercase()
+    return when {
+        "tesla" in n -> Color(0xFFDC2626) to "T"
+        "gridserve" in n -> Color(0xFF059669) to "GS"
+        "instavolt" in n -> Color(0xFFE11D48) to "IV"
+        "bp" in n || "pulse" in n -> Color(0xFF16A34A) to "bp"
+        "osprey" in n -> Color(0xFF0284C7) to "OS"
+        "shell" in n -> Color(0xFFD97706) to "SH"
+        "ionity" in n -> Color(0xFF7C3AED) to "IO"
+        "fastned" in n -> Color(0xFFF59E0B) to "FN"
+        "allego" in n -> Color(0xFF0891B2) to "AL"
+        "pod" in n -> Color(0xFF10B981) to "POD"
+        "char.gy" in n || "chargy" in n -> Color(0xFF65A30D) to "CG"
+        "connected kerb" in n -> Color(0xFF0D9488) to "CK"
+        "chargeplace" in n || "scotland" in n -> Color(0xFF1D4ED8) to "CPS"
+        "arnold clark" in n -> Color(0xFFCA8A04) to "AC"
+        "mfg" in n -> Color(0xFF2563EB) to "MFG"
+        "be.ev" in n || "beev" in n -> Color(0xFFDB2777) to "BE"
+        "pogo" in n -> Color(0xFF9333EA) to "PG"
+        "applegreen" in n -> Color(0xFF15803D) to "AG"
+        "moto" in n -> Color(0xFF0369A1) to "MT"
+        "for ev" in n || "forev" in n -> Color(0xFF047857) to "4EV"
+        "wenea" in n -> Color(0xFF0E7490) to "WN"
+        "evyve" in n -> Color(0xFFEA580C) to "EV"
+        "source" in n -> Color(0xFF4F46E5) to "SRC"
+        else -> Color(0xFF334155) to "⚡"
+    }
 }
