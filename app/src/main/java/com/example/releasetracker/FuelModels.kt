@@ -23,6 +23,7 @@ data class FuelStation(
     val brand: String,
     val name: String,
     val postcode: String,
+    val locality: String = "",
     val lat: Double,
     val lon: Double,
     val prices: Map<String, Double>,
@@ -137,6 +138,7 @@ data class EvCharger(
     val network: String,
     val name: String,
     val postcode: String,
+    val locality: String = "",
     val lat: Double,
     val lon: Double,
     val pricePenceKwh: Double,
@@ -219,7 +221,8 @@ object EvRepository {
                         else if (rawName.contains("pod", true)) "Pod Point"
                         else "UK EV Point"
                     } } }
-                    val siteName = rawName.ifBlank { tags.optString("addr:street").ifBlank { tags.optString("addr:place").ifBlank { tags.optString("addr:city", "Public EV Bay") } } }
+                    val locality = tags.optString("addr:village").ifBlank { tags.optString("addr:town").ifBlank { tags.optString("addr:suburb").ifBlank { tags.optString("addr:city", "") } } }
+                    val siteName = rawName.ifBlank { tags.optString("addr:street").ifBlank { tags.optString("addr:place").ifBlank { locality.ifBlank { "Public EV Bay" } } } }
                     val postcode = tags.optString("addr:postcode", "")
                     val outputStr = tags.optString("socket:type2_combo:output")
                         .ifBlank { tags.optString("socket:chademo:output") }
@@ -237,6 +240,7 @@ object EvRepository {
                         network = op,
                         name = siteName,
                         postcode = postcode,
+                        locality = locality,
                         lat = cLat,
                         lon = cLon,
                         pricePenceKwh = estimateNetworkPence(op, parsedKw),

@@ -249,7 +249,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text("${ch.network} — ${ch.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                                        Text("${if (ch.acceptsAllstar) "💳 Allstar • " else ""}${ch.connectors} • ${ch.baysLabel} • ${"%.1f".format(ch.distanceMiles)} mi", style = MaterialTheme.typography.labelSmall, color = if (ch.acceptsAllstar) Color(0xFF34D399) else Color(0xFF94A3B8))
+                                        Text("${if (ch.acceptsAllstar) "💳 Allstar • " else ""}${ch.connectors} • ${if (ch.locality.isNotBlank()) "${ch.locality} • " else ""}${"%.1f".format(ch.distanceMiles)} mi", style = MaterialTheme.typography.labelSmall, color = if (ch.acceptsAllstar) Color(0xFF34D399) else Color(0xFF94A3B8))
                                     }
                                     Surface(color = Color(0xFF065F46), shape = RoundedCornerShape(8.dp)) {
                                         Text("%.0fp/kWh".format(ch.pricePenceKwh), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF38BDF8))
