@@ -150,7 +150,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                             }
                         }
                     }
-                    IconButton(onClick = {
+                    IconButton(onClick = { requirePro("1-Tap GPS Location") {
                         val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         if (hasFine || hasCoarse) {
@@ -160,7 +160,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                         } else {
                             locPermLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                         }
-                    }) { Icon(Icons.Default.MyLocation, contentDescription = "Use GPS Location", tint = Color(0xFF38BDF8)) }
+                    } }) { Icon(Icons.Default.MyLocation, contentDescription = "Use GPS Location", tint = Color(0xFF38BDF8)) }
                 }
 
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -252,7 +252,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                     IconButton(onClick = { requirePro("Saved Stations") { savedIds = SavedStationStore.toggle(context, ch.id) } }) {
                                         Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save charger", tint = if (isSaved) Color(0xFFFACC15) else Color.LightGray)
                                     }
-                                    TextButton(onClick = { EvRepository.openNavigation(context, ch) }) {
+                                    TextButton(onClick = { requirePro("1-Tap Turn-by-Turn Navigation") { EvRepository.openNavigation(context, ch) } }) {
                                         Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text("Navigate", style = MaterialTheme.typography.labelSmall)
@@ -290,7 +290,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                     IconButton(onClick = { requirePro("Saved Stations") { savedIds = SavedStationStore.toggle(context, st.id) } }) {
                                         Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save station", tint = if (isSaved) Color(0xFFFACC15) else Color.LightGray)
                                     }
-                                    TextButton(onClick = { FuelRepository.openNavigation(context, st) }) {
+                                    TextButton(onClick = { requirePro("1-Tap Turn-by-Turn Navigation") { FuelRepository.openNavigation(context, st) } }) {
                                         Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text("Navigate", style = MaterialTheme.typography.labelSmall)
