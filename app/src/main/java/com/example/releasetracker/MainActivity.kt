@@ -71,7 +71,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
     var selectedFuel by remember { mutableStateOf(FuelType.E10) }
     var selectedSpeed by remember { mutableStateOf(ChargerSpeed.ALL) }
     var allstarOnly by remember { mutableStateOf(false) }
-    var radiusMiles by remember { mutableDoubleStateOf(10.0) }
+    var radiusMiles by remember { mutableDoubleStateOf(5.0) }
     var postcodeInput by remember { mutableStateOf("") }
     var locationLabel by remember { mutableStateOf("UK Local Area") }
     var coords by remember { mutableStateOf(52.3360 to -0.6580) }
@@ -200,12 +200,12 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("📍 $locationLabel • Lowest First", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(3.0, 5.0, 10.0, 20.0).forEach { r ->
+                        listOf(3.0, 5.0, 15.0).forEach { r ->
                             FilterChip(
                                 selected = radiusMiles == r,
                                 onClick = { radiusMiles = r },
                                 modifier = Modifier.weight(1f),
-                                label = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("${r.toInt()}mi", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) } }
+                                label = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("${r.toInt()}m", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) } }
                             )
                         }
                     }
