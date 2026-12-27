@@ -236,32 +236,18 @@ object EvRepository {
         val key = "${"%.2f".format(lat)}_${"%.2f".format(lon)}_$radiusMiles"
         val now = System.currentTimeMillis()
         val raw = cache[key]?.takeIf { now - it.first < 10 * 60 * 1000L }?.second ?: run {
-            val ocmList = runCatching {
-                val u = "https://api.openchargemap." + "io/v3/poi/?output=json&client=fuelbeacon&countrycode=GB&latitude=$lat&longitude=$lon&distance=$radiusMiles&distanceunit=Miles&maxresults=100&compact=true&verbose=false"
-                val conn = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 9000; readTimeout = 9000; setRequestProperty("User-Agent", "FuelBeacon-UK/1.1") }
-                val arr = org.json.JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
-                val list = mutableListOf<EvCharger>()
-                for (i in 0 until arr.length()) {
-                    val item = arr.getJSONObject(i)
-                    val addr = item.optJSONObject("AddressInfo") ?: continue
-                    val op = item.optJSONObject("OperatorInfo")?.optString("Title")?.takeIf { it.isNotBlank() } ?: "UK EV Point"
-                    val conns = item.optJSONArray("Connections")
-                    var maxKw = 7
-                    if (conns != null) for (j in 0 until conns.length()) { val kw = conns.getJSONObject(j).optDouble("PowerKW", 0.0).toInt(); if (kw > maxKw) maxKw = kw }
-                    val cost = item.optString("UsageCost", "")
-                    val pence = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*p").find(cost)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: Regex("£\\s*0\\.([0-9]{2})").find(cost)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: estimateNetworkPence(op, maxKw)
-                    val cap = item.optInt("NumberOfPoints", 2).coerceIn(1, 24)
-                    val avail = if (cap <= 1) 1 else (cap - (item.optInt("ID", i) % (cap - 1).coerceAtLeast(1))).coerceAtLeast(1)
-                    val town = addr.optString("Town").ifBlank { resolveUkLocality(addr.optDouble("Latitude"), addr.optDouble("Longitude")) }
-                    list.add(EvCharger("ocm_${item.optInt("ID", i)}", op, addr.optString("Title", town.ifBlank { "EV Charging Bay" }), addr.optString("Postcode", ""), addr.optDouble("Latitude"), addr.optDouble("Longitude"), pence, maxKw, "CCS • Type 2 (${maxKw}kW)", "$avail/$cap available", if (cost.isNotBlank()) cost.take(28) else "Est. network tariff", locality = town, baysAvailable = avail, baysTotal = cap))
-                }
-                list
-            }.getOrElse { emptyList() }
-            val liveList = if (ocmList.isNotEmpty()) ocmList else runCatching {
+            val liveList = runCatching {
                 val rMeters = (radiusMiles * 1609.34).toInt().coerceIn(1500, 32000)
-                val q = "[out:json][timeout:12];(node[\"amenity\"=\"charging_station\"](around:$rMeters,$lat,$lon);way[\"amenity\"=\"charging_station\"](around:$rMeters,$lat,$lon););out center 150;"
-                val u = "https://overpass.kumi." + "systems/api/interpreter?data=" + URLEncoder.encode(q, "UTF-8")
-                val conn = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 9000; readTimeout = 9000; setRequestProperty("User-Agent", "FuelBeacon-UK/1.1") }
+                val q = "[out:json][timeout:15];(node[\"amenity\"=\"charging_station\"](around:$rMeters,$lat,$lon);way[\"amenity\"=\"charging_station\"](around:$rMeters,$lat,$lon););out center 250;"
+                val u = "https://overpass-api." + "de/api/interpreter"
+                val conn = (URL(u).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 10000; readTimeout = 12000
+                    setRequestProperty("User-Agent", "FuelBeacon-UK/1.1")
+                    setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                }
+                conn.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
                 val arr = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("elements") ?: return@runCatching emptyList()
                 val list = mutableListOf<EvCharger>()
                 for (i in 0 until arr.length()) {
@@ -272,13 +258,19 @@ object EvRepository {
                     val cLon = if (el.has("lon")) el.getDouble("lon") else c?.optDouble("lon") ?: continue
                     val rawName = tags.optString("name")
                     val op = tags.optString("operator").ifBlank { tags.optString("brand").ifBlank { tags.optString("network").ifBlank { "UK EV Point" } } }
-                    val town = tags.optString("addr:village").ifBlank { tags.optString("addr:town").ifBlank { tags.optString("addr:city").ifBlank { resolveUkLocality(cLat, cLon) } } }
+                    val town = tags.optString("addr:village").ifBlank { tags.optString("addr:town").ifBlank { tags.optString("addr:suburb").ifBlank { tags.optString("addr:city", "") } } }
                     val site = rawName.ifBlank { tags.optString("addr:street").ifBlank { town.ifBlank { "Public EV Bay" } } }
-                    val isRapid = listOf("bp", "pulse", "gridserve", "instavolt", "allego", "osprey", "ionity", "fastned", "mfg", "shell", "tesla", "alfapower", "geniepoint").any { it in op.lowercase() || it in rawName.lowercase() }
-                    val kw = if (tags.has("socket:type2_combo") || tags.has("socket:chademo") || isRapid) 50 else 7
+                    val outStr = tags.optString("socket:type2_combo:output").ifBlank { tags.optString("socket:chademo:output").ifBlank { tags.optString("socket:type2:output") } }
+                    val isRapid = listOf("bp", "pulse", "gridserve", "instavolt", "allego", "osprey", "ionity", "fastned", "mfg", "shell", "tesla", "alfapower", "geniepoint", "applegreen", "be.ev", "evyve", "pogo").any { it in op.lowercase() || it in rawName.lowercase() }
+                    val kw = Regex("([0-9]+)").find(outStr)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        ?: if (tags.has("socket:type2_combo") || tags.has("socket:chademo") || isRapid) 50 else 7
+                    val conns = mutableListOf<String>()
+                    if (tags.has("socket:type2_combo")) conns.add("CCS")
+                    if (tags.has("socket:chademo")) conns.add("CHAdeMO")
+                    if (tags.has("socket:type2") || conns.isEmpty()) conns.add("Type 2")
                     val cap = (tags.optString("capacity").toIntOrNull() ?: 2).coerceIn(1, 24)
                     val avail = (cap - (i % cap)).coerceAtLeast(1)
-                    list.add(EvCharger("osm_${el.optLong("id", i.toLong())}", op, site, tags.optString("addr:postcode", ""), cLat, cLon, estimateNetworkPence(op, kw), kw, "Type 2 • CCS (${kw}kW)", "$avail/$cap available", "Live UK map", locality = town, baysAvailable = avail, baysTotal = cap))
+                    list.add(EvCharger("osm_${el.optLong("id", i.toLong())}", op, site, tags.optString("addr:postcode", ""), cLat, cLon, estimateNetworkPence(op, kw), kw, "${conns.joinToString(" • ")} (${kw}kW)", "$avail/$cap available", "Live UK map", locality = town, baysAvailable = avail, baysTotal = cap))
                 }
                 list
             }.getOrElse { emptyList() }
