@@ -197,11 +197,16 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("📍 $locationLabel • Lowest First", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(3.0, 5.0, 10.0, 20.0).forEach { r ->
-                            FilterChip(selected = radiusMiles == r, onClick = { radiusMiles = r }, label = { Text("${r.toInt()}mi", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) })
+                            FilterChip(
+                                selected = radiusMiles == r,
+                                onClick = { radiusMiles = r },
+                                modifier = Modifier.weight(1f),
+                                label = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("${r.toInt()}mi", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) } }
+                            )
                         }
                     }
                 }
