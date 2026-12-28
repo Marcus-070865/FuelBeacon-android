@@ -175,12 +175,13 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     item { FilterChip(selected = appMode == 2, onClick = { appMode = 2 }, label = { Text("🔌 <30kW EV") }) }
                 }
 
+                AutoUpdateBanner()
+                var postcodeFocused by remember { mutableStateOf(false) }
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AutoUpdateBanner()
                     OutlinedTextField(
                         value = postcodeInput,
                         onValueChange = { postcodeInput = it.uppercase() },
-                        placeholder = { Text("UK postcode (e.g. NW1, MK1, LU1, OX1, GU1, NE1)") },
+                        placeholder = if (!postcodeFocused) { { Text("Enter UK postcode (e.g. NN9, MK1)", maxLines = 1) } } else null,
                         singleLine = true,
                         trailingIcon = {
                             if (postcodeInput.isNotEmpty()) {
@@ -189,7 +190,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                 }
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).androidx.compose.ui.focus.onFocusChanged { postcodeFocused = it.isFocused }
                     )
                     Button(onClick = {
                         focusManager.clearFocus()
