@@ -263,7 +263,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                 )
                 appMode == 3 -> {
                     var homeFeed by remember { mutableStateOf<HomeTariffFeed?>(null) }
-                    LaunchedEffect(Unit) { homeFeed = HomeTariffRepository.loadLiveTariffs() }
+                    LaunchedEffect(locationLabel) { homeFeed = HomeTariffRepository.loadLiveTariffs(locationLabel) }
                     val feed = homeFeed
                     if (feed == null) {
                         CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF10B981))
