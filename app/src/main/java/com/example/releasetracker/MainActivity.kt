@@ -311,6 +311,9 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                     Column(Modifier.weight(1f)) {
                                         Text("${st.brand} — ${st.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
                                         Text("${st.postcode} • ${"%.1f".format(st.distanceMiles)} miles away • ${st.updatedAt}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                                        val e10Str = st.prices["E10"]?.let { "${"%.1f".format(it)}p" } ?: "—"
+                                        val b7Str = st.prices["B7"]?.let { "${"%.1f".format(it)}p" } ?: "—"
+                                        Text("⛽ Petrol (E10): $e10Str   •   🛢️ Diesel (B7): $b7Str", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0))
                                     }
                                     Surface(color = Color(0xFF065F46), shape = RoundedCornerShape(8.dp)) {
                                         Text("%.1fp".format(price), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF34D399))
