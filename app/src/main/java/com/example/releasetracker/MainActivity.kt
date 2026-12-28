@@ -14,6 +14,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -190,7 +191,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                 }
                             }
                         },
-                        modifier = Modifier.weight(1f).androidx.compose.ui.focus.onFocusChanged { postcodeFocused = it.isFocused }
+                        modifier = Modifier.weight(1f).onFocusChanged { postcodeFocused = it.isFocused }
                     )
                     Button(onClick = {
                         focusManager.clearFocus()
