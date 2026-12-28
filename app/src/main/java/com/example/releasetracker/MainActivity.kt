@@ -321,6 +321,8 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                 }
                                 if (savings50L >= 0.50) {
                                     Text("💰 Saves ~£${"%.2f".format(savings50L)} on a 50L tank vs local avg", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
+                                } else if (savings50L <= -0.50) {
+                                    Text("💸 Costs ~£${"%.2f".format(-savings50L)} MORE on a 50L tank vs local avg", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFF87171))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { requirePro("Saved Stations") { savedIds = SavedStationStore.toggle(context, st.id) } }) {
