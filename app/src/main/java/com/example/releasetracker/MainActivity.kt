@@ -306,7 +306,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                 else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(displayedStations, key = { it.id }) { st ->
                         val price = st.priceFor(selectedFuel) ?: 0.0
-                        val savings50L = ((avgFuelPrice - price) * 0.50).coerceAtLeast(0.0)
+                        val savings50L = (avgFuelPrice - price) * 0.50
                         val isSaved = savedIds.contains(st.id)
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
