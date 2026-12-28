@@ -314,7 +314,8 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                         Text("${st.postcode} • ${"%.1f".format(st.distanceMiles)} miles away • ${st.updatedAt}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
                                         val e10Str = st.prices["E10"]?.let { "${"%.1f".format(it)}p" } ?: "—"
                                         val b7Str = st.prices["B7"]?.let { "${"%.1f".format(it)}p" } ?: "—"
-                                        Text("⛽ Petrol (E10): $e10Str   •   🛢️ Diesel (B7): $b7Str", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0))
+                                        Text("⛽ Petrol (E10): $e10Str", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0))
+                                        Text("🛢️ Diesel (B7): $b7Str", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFCBD5E1))
                                     }
                                     Surface(color = Color(0xFF065F46), shape = RoundedCornerShape(8.dp)) {
                                         Text("%.1fp".format(price), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF34D399))
@@ -322,7 +323,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                                 }
                                 if (savings50L >= 0.50) {
                                     Text("💰 Saves ~£${"%.2f".format(savings50L)} on a 50L tank vs local avg", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
-                                } else if (savings50L <= -0.50) {
+                                } else if (savings50L <= -0.05) {
                                     Text("💸 Costs ~£${"%.2f".format(-savings50L)} MORE on a 50L tank vs local avg", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFF87171))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
