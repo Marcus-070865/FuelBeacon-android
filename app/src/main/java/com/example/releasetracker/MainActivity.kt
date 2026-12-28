@@ -174,6 +174,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     item { FilterChip(selected = appMode == 0, onClick = { appMode = 0 }, label = { Text("⛽ Fuel") }) }
                     item { FilterChip(selected = appMode == 1, onClick = { appMode = 1 }, label = { Text("⚡ Rapid EV") }) }
                     item { FilterChip(selected = appMode == 2, onClick = { appMode = 2 }, label = { Text("🔌 <30kW EV") }) }
+                    item { FilterChip(selected = appMode == 3, onClick = { appMode = 3 }, label = { Text("🏠 Home EV") }) }
                 }
 
                 AutoUpdateBanner()
@@ -182,7 +183,7 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
                     OutlinedTextField(
                         value = postcodeInput,
                         onValueChange = { postcodeInput = it.uppercase() },
-                        placeholder = if (!postcodeFocused) { { Text("Enter UK postcode (e.g. NN9, MK1)", maxLines = 1) } } else null,
+                        placeholder = if (!postcodeFocused) { { Text("Enter UK postcode (e.g. NN1, MK1)", maxLines = 1) } } else null,
                         singleLine = true,
                         trailingIcon = {
                             if (postcodeInput.isNotEmpty()) {
@@ -253,13 +254,53 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            val isEmpty = if (appMode > 0) displayedChargers.isEmpty() else displayedStations.isEmpty()
+            val isEmpty = when (appMode) { 3 -> false; 1, 2 -> displayedChargers.isEmpty(); else -> displayedStations.isEmpty() }
             when {
                 isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF10B981))
                 isEmpty -> Text(
                     if (selectedTab == 1) "Tap the star on any station or charger to save it here." else "None found within ${radiusMiles.toInt()} miles.",
                     Modifier.align(Alignment.Center).padding(24.dp), color = Color.LightGray, textAlign = TextAlign.Center
                 )
+                appMode == 3 -> {
+                    var homeFeed by remember { mutableStateOf<HomeTariffFeed?>(null) }
+                    LaunchedEffect(Unit) { homeFeed = HomeTariffRepository.loadLiveTariffs() }
+                    val feed = homeFeed
+                    if (feed == null) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF10B981))
+                    } else {
+                        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            item {
+                                Surface(color = Color(0xFF0B192C), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Text(feed.liveHeadline, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8))
+                                }
+                            }
+                            items(feed.tariffs, key = { it.id }) { t ->
+                                val cost40Kwh = (t.offPeakPence * 40.0) / 100.0
+                                val rapidSavings = ((70.0 - t.offPeakPence) * 40.0) / 100.0
+                                val extraVsSmart = ((t.offPeakPence - 7.0) * 40.0) / 100.0
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("${t.supplier} — ${t.tariffName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                                                Text("${t.windowText} • Day rate: ${"%.1f".format(t.dayRatePence)}p/kWh", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                                                Text("🔋 Full 40kWh Home Charge: £${"%.2f".format(cost40Kwh)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0))
+                                            }
+                                            Surface(color = if (t.offPeakPence <= 10.0) Color(0xFF065F46) else Color(0xFF7F1D1D), shape = RoundedCornerShape(8.dp)) {
+                                                Text("${"%.1f".format(t.offPeakPence)}p/kWh", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = if (t.offPeakPence <= 10.0) Color(0xFF34D399) else Color(0xFFFCA5A5))
+                                            }
+                                        }
+                                        if (extraVsSmart >= 1.0) {
+                                            Text("💸 Costs ~£${"%.2f".format(extraVsSmart)} MORE per 40kWh vs smart EV tariff", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFF87171))
+                                        } else {
+                                            Text("💰 Saves ~£${"%.2f".format(rapidSavings)} per 40kWh vs public rapid charger", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFACC15))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 appMode > 0 -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(displayedChargers, key = { it.id }) { ch ->
                         val savings40Kwh = ((avgEvPrice - ch.pricePenceKwh) * 0.40).coerceAtLeast(0.0)

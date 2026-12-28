@@ -11,8 +11,8 @@ android {
         applicationId = "com.beacon.fuelbeacon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 46
-        versionName = "1.3"
+        versionCode = 47
+        versionName = "1.4"
         buildConfigField("String", "OCM_API_KEY", "\"${System.getenv("OCM_API_KEY") ?: ""}\"")
     }
 
