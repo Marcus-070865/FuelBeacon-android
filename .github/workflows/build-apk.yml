@@ -25,7 +25,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            printf "%s" "$KEYSTORE_B64" | tr -d "\n\r " | base64 -d > release-key.jks
+            printf "%s" "$KEYSTORE_B64" | tr -d "\n\r " | base64 -d > "$GITHUB_WORKSPACE/release-key.jks"
           fi
       - name: Build Release APK
         env:
