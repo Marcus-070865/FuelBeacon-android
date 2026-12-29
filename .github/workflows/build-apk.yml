@@ -9,10 +9,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
+      - name: Checkout SHA-256 Repo
+        run: |
+          git init
+          git remote add origin "https://x-access-token:${{ github.token }}@https://github.com{{ github.repository }}.git"
+          git fetch --depth=1 origin main
+          git checkout -b main FETCH_HEAD
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
