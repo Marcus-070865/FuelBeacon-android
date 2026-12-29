@@ -24,9 +24,9 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            printf "%s" "$KEYSTORE_B64" | tr -d "\n\r " | base64 -d > "$GITHUB_WORKSPACE/release-key.jks"
-          fi
+          if [ -z "$KEYSTORE_B64" ]; then echo "ERROR: KEYSTORE_B64 secret is empty!"; exit 1; fi
+          printf "%s" "$KEYSTORE_B64" | tr -d "\n\r " | base64 -d > "$GITHUB_WORKSPACE/release-key.jks"
+          ls -lh "$GITHUB_WORKSPACE/release-key.jks"
       - name: Build Release APK
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/release-key.jks
