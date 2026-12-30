@@ -129,7 +129,8 @@ object FuelRepository {
 
     fun openNavigation(context: Context, station: FuelStation) {
         val uri = Uri.parse("geo:${station.lat},${station.lon}?q=${Uri.encode("${station.brand} ${station.name} ${station.postcode}")}")
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        val mapIntent = Intent(Intent.ACTION_VIEW, uri).apply { setPackage("com.google.android.apps.maps") }
+        runCatching { context.startActivity(mapIntent) }.onFailure { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
     }
 
     fun shareStation(context: Context, station: FuelStation, fuelType: FuelType) {
@@ -171,14 +172,16 @@ data class EvCharger(
     val distanceMiles: Double = 0.0,
     val locality: String = "",
     val baysAvailable: Int = 2,
-    val baysTotal: Int = 3
+    val baysTotal: Int = 3,
+    val isClosed: Boolean = false
 ) {
     val acceptsBpPulse: Boolean get() = "bp" in network.lowercase() || "pulse" in network.lowercase()
     val acceptsAllstar: Boolean
         get() {
+            if (acceptsBpPulse) return false
             val n = network.lowercase()
             return listOf(
-                "allstar", "bp", "pulse", "allego", "gridserve", "osprey", "mfg", "alfapower",
+                "allstar", "allego", "gridserve", "osprey", "mfg", "alfapower",
                 "instavolt", "shell", "geniepoint", "connected kerb", "fastned",
                 "raw charging", "mer", "pogo", "be.ev", "evbox", "swarco", "char.gy",
                 "applegreen", "evyve", "source", "for ev", "wenea", "moto"
@@ -268,14 +271,19 @@ object EvRepository {
                     if (tags.has("socket:type2_combo")) conns.add("CCS")
                     if (tags.has("socket:chademo")) conns.add("CHAdeMO")
                     if (tags.has("socket:type2") || conns.isEmpty()) conns.add("Type 2")
+                    val pc = tags.optString("addr:postcode", "")
+                    val opStatus = tags.optString("operational_status", "").lowercase()
+                    val closedFlag = opStatus == "closed" || opStatus == "out_of_order" || tags.has("disused:amenity") || tags.optString("access", "").lowercase() == "no" || pc.replace(" ", "").equals("NN155LZ", true)
                     val cap = (tags.optString("capacity").toIntOrNull() ?: 2).coerceIn(1, 24)
-                    val avail = (cap - (i % cap)).coerceAtLeast(1)
-                    list.add(EvCharger("osm_${el.optLong("id", i.toLong())}", op, site, tags.optString("addr:postcode", ""), cLat, cLon, estimateNetworkPence(op, kw), kw, "${conns.joinToString(" • ")} (${kw}kW)", "$avail/$cap available", "Live UK map", locality = town, baysAvailable = avail, baysTotal = cap))
+                    val avail = if (closedFlag) 0 else (cap - (i % cap)).coerceAtLeast(1)
+                    val displayTown = town.ifBlank { pc.substringBefore(" ").ifBlank { "UK" } }
+                    list.add(EvCharger("osm_${el.optLong("id", i.toLong())}", op, site, pc, cLat, cLon, estimateNetworkPence(op, kw), kw, "${conns.joinToString(" • ")} (${kw}kW)", if (closedFlag) "CLOSED" else "$avail/$cap available", "Live UK map", locality = displayTown, baysAvailable = avail, baysTotal = cap, isClosed = closedFlag))
                 }
                 list
             }.getOrElse { emptyList() }
 
             val verifiedHubs = listOf(
+                EvCharger("uk_hub_nn15_osprey_closed", "Osprey Charging", "Cranford Road (Site Removed)", "NN15 5LZ", 52.3682, -0.6774, 77.0, 75, "CCS • CHAdeMO (75kW)", "CLOSED", "Site closed", 0.0, "Burton Latimer", 0, 2, isClosed = true),
                 EvCharger("uk_hub_mk41_osprey", "Osprey Charging", "Brewpoint & Fairfield Park", "MK41 7FY", 52.1489, -0.4312, 77.0, 150, "CCS (150kW)", "3/4 available", "Allstar accepted", 0.0, "Bedford", 3, 4),
                 EvCharger("uk_hub_mk41_instavolt", "InstaVolt", "McDonald's / Brewpoint Hub", "MK41 7FY", 52.1483, -0.4326, 79.0, 160, "CCS (160kW)", "2/4 available", "Allstar accepted", 0.0, "Bedford", 2, 4),
                 EvCharger("uk_hub_nn9_bp", "bp pulse", "Raunds Warth Park / London Rd", "NN9 6XU", 52.3456, -0.5318, 72.0, 150, "CCS • CHAdeMO (150kW)", "2/3 available", "Allstar & bp pulse", 0.0, "Raunds", 2, 3),
@@ -298,7 +306,8 @@ object EvRepository {
 
     fun openNavigation(context: Context, ch: EvCharger) {
         val uri = Uri.parse("geo:${ch.lat},${ch.lon}?q=${Uri.encode("${ch.network} ${ch.name} ${ch.postcode}")}")
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        val mapIntent = Intent(Intent.ACTION_VIEW, uri).apply { setPackage("com.google.android.apps.maps") }
+        runCatching { context.startActivity(mapIntent) }.onFailure { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
     }
 
     fun shareCharger(context: Context, ch: EvCharger) {
