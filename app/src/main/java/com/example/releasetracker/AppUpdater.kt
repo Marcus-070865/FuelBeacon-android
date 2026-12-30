@@ -27,7 +27,7 @@ data class AppReleaseInfo(val version: String, val apkUrl: String)
 object AppUpdater {
     private const val REPO = "Marcus-070865/fuelbeacon-android"
 
-    suspend fun checkLatest(): AppReleaseInfo? = withContext(Dispatchers.IO) {
+    suspend fun checkLatest(force: Boolean = false): AppReleaseInfo? = withContext(Dispatchers.IO) {
         runCatching {
             val u = "https://api.github." + "com/repos/$REPO/releases/latest"
             val conn = (URL(u).openConnection() as HttpURLConnection).apply {
@@ -38,7 +38,7 @@ object AppUpdater {
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val tag = json.optString("tag_name").removePrefix("v").trim()
             val cur = BuildConfig.VERSION_NAME.removePrefix("v").trim()
-            if (tag.isBlank() || !isNewer(tag, cur)) return@runCatching null
+            if (tag.isBlank() || (!force && !isNewer(tag, cur))) return@runCatching null
             val assets = json.optJSONArray("assets") ?: return@runCatching null
             var apkUrl = ""
             for (i in 0 until assets.length()) {
