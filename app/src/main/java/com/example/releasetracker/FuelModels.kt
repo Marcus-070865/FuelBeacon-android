@@ -284,6 +284,11 @@ object EvRepository {
 
             val verifiedHubs = listOf(
                 EvCharger("uk_hub_nn15_osprey_closed", "Osprey Charging", "Cranford Road (Site Removed)", "NN15 5LZ", 52.3682, -0.6774, 77.0, 75, "CCS • CHAdeMO (75kW)", "CLOSED", "Site closed", 0.0, "Burton Latimer", 0, 2, isClosed = true),
+                EvCharger("uk_hub_nn15_lidl", "Lidl / Pod Point", "Higham Road Lidl", "NN15 5YR", 52.372338, -0.669732, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Burton Latimer", 2, 2),
+                EvCharger("uk_hub_nn8_lidl", "Lidl / Pod Point", "Victoria Retail Park Lidl", "NN8 2EF", 52.2974, -0.6845, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Wellingborough", 2, 2),
+                EvCharger("uk_hub_nn16_lidl", "Lidl / Pod Point", "Northfield Avenue Lidl", "NN16 9HU", 52.4048, -0.7289, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Kettering", 2, 2),
+                EvCharger("uk_hub_nn10_lidl", "Lidl / Pod Point", "High Street South Lidl", "NN10 0QU", 52.2858, -0.6012, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Rushden", 2, 2),
+                EvCharger("uk_hub_nn17_lidl", "Lidl / Pod Point", "Peel Street / Phoenix Park Lidl", "NN17 5DT", 52.4951, -0.6842, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Corby", 2, 2),
                 EvCharger("uk_hub_mk41_osprey", "Osprey Charging", "Brewpoint & Fairfield Park", "MK41 7FY", 52.1489, -0.4312, 77.0, 150, "CCS (150kW)", "3/4 available", "Allstar accepted", 0.0, "Bedford", 3, 4),
                 EvCharger("uk_hub_mk41_instavolt", "InstaVolt", "McDonald's / Brewpoint Hub", "MK41 7FY", 52.1483, -0.4326, 79.0, 160, "CCS (160kW)", "2/4 available", "Allstar accepted", 0.0, "Bedford", 2, 4),
                 EvCharger("uk_hub_nn9_bp", "bp pulse", "Raunds Warth Park / London Rd", "NN9 6XU", 52.3456, -0.5318, 72.0, 150, "CCS • CHAdeMO (150kW)", "2/3 available", "Allstar & bp pulse", 0.0, "Raunds", 2, 3),
