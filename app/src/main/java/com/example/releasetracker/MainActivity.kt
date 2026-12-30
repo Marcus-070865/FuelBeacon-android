@@ -1,4 +1,9 @@
-package com.example.releasetracker
+
+                var manualRelease by remember { mutableStateOf<AppReleaseInfo?>(null) }
+                var checkingUpd by remember { mutableStateOf(false) }
+                var installingUpd by remember { mutableStateOf(false) }
+                IconButton(onClick = { if (!checkingUpd) { checkingUpd = true; scope.launch { val rel = AppUpdater.checkLatest(force = true); checkingUpd = false; if (rel != null) manualRelease = rel else android.widget.Toast.makeText(context, "No release found", android.widget.Toast.LENGTH_SHORT).show() } } }) { Icon(Icons.Default.SystemUpdate, contentDescription = "Check Updates", tint = Color(0xFF34D399)) }
+                manualRelease?.let { info -> AlertDialog(onDismissRequest = { if (!installingUpd) manualRelease = null }, containerColor = Color(0xFF111827), title = { Text("FuelBeacon v${info.version}", fontWeight = FontWeight.Bold, color = Color.White) }, text = { Text(if (installingUpd) "Downloading..." else "Install latest build from GitHub Releases?", color = Color(0xFFCBD5E1)) }, confirmButton = { Button(enabled = !installingUpd, onClick = { installingUpd = true; scope.launch { runCatching { AppUpdater.downloadAndInstall(context, info.apkUrl) }; installingUpd = false; manualRelease = null } }) { Text("Install") } }, dismissButton = { TextButton(enabled = !installingUpd, onClick = { manualRelease = null }) { Text("Close") } }) }package com.example.releasetracker
 
 import android.Manifest
 import android.annotation.SuppressLint
