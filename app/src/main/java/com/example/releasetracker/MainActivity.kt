@@ -145,6 +145,8 @@ fun FuelBeaconApp(initialSessionId: String? = null) {
             Column(Modifier.background(Color(0xFF0F172A)).statusBarsPadding().padding(bottom = 6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val appVer = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.6" }.getOrDefault("1.6") }
+                        Text("v$appVer", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8), modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E293B)).padding(6.dp, 2.dp))
                         Text("FuelBeacon", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color(0xFF10B981), modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }))
                         Spacer(Modifier.width(8.dp))
                         Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(6.dp)) {
