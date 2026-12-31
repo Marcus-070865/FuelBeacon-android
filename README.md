@@ -1,8 +1,11 @@
-# FuelBeacon (`v1.4`)
+# FuelBeacon (`v1.6`)
 
 Fast, ad-free UK Petrol/Diesel forecourt finder, EV public charger locator, and live UK Home EV tariff tracker built with Kotlin & Jetpack Compose.
 
-## What's New in `v1.4`
+## What's New in `v1.6`
+- **Live Header Version Badge & Red Update Banner:** Displays the installed `v1.6` version badge in the top bar and shows a bold red `Update Available` banner whenever a new GitHub release is published.
+- **In-App APK Release Updater (`v1.5`):** Added 1-tap GitHub release checking and direct APK installation.
+- **BP Fuel Card Filter & Town/Village Labels:** Green `BP Card` filter/badges, direct Google Maps navigation, town/village labels, and verified Kettering/NN15 charger status.
 * **Live UK Home EV Tariffs (`🏠 Home EV`):** Streams real-time half-hourly import rates from Octopus Energy's public REST API mapped automatically to your UK postcode's DNO region (e.g., `NN1` → East Midlands), alongside sorted smart EV tariffs from **E.ON Next Drive (`6.7p/kWh`)**, **Intelligent Octopus Go (`7.0p/kWh`)**, **OVO Charge Anytime (`7.0p/kWh`)**, **British Gas (`7.9p/kWh`)**, **EDF GoElectric (`8.0p/kWh`)**, and **Ofgem Price Cap (`24.5p/kWh`)**.
 * **Stacked Petrol & Diesel Breakdown:** Displays **Petrol (E10)** and **Diesel (B7)** on clean separate lines inside every forecourt card.
 * **50L Tank Savings & Red Extra-Cost Alerts:** Highlights cheaper stations in gold and above-average stations in bright red (`💸 Costs ~£X.XX MORE on a 50L tank vs local avg`).
