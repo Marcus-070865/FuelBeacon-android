@@ -85,16 +85,33 @@ object FuelRepository {
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                val arr = json.optJSONArray("stations") ?: return@runCatching emptyList()
-                val list = mutableListOf<FuelStation>()
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    val pObj = o.optJSONObject("prices") ?: JSONObject()
-                    val pMap = mutableMapOf<String, Double>()
-                    for (k in pObj.keys()) pMap[k] = pObj.optDouble(k)
-                    list.add(FuelStation(o.optString("id", "st_$i"), o.optString("brand", "Independent"), o.optString("name", "Forecourt"), o.optString("postcode", ""), o.optDouble("lat"), o.optDouble("lon"), pMap, o.optString("updatedAt", "Today")))
+            val arr = json.optJSONArray("stations") ?: return@runCatching emptyList()
+            val brandsArr = json.optJSONArray("brands")
+            val gradesArr = json.optJSONArray("grades")
+            val srcDate = json.optString("source_generated_at", "").take(10).ifBlank { "Today" }
+            val list = mutableListOf<FuelStation>()
+            for (i in 0 until arr.length()) {
+                val row = arr.optJSONArray(i) ?: continue
+                val id = row.optString(0, "st_$i")
+                val stName = row.optString(1, "Forecourt")
+                val bIdx = row.optInt(2, -1)
+                val brand = if (brandsArr != null && bIdx in 0 until brandsArr.length()) brandsArr.optString(bIdx, "Independent") else "Independent"
+                val pc = row.optString(3, "")
+                val sLat = row.optInt(5, 0) / 100000.0
+                val sLon = row.optInt(6, 0) / 100000.0
+                val pArr = row.optJSONArray(10) ?: continue
+                val pMap = mutableMapOf<String, Double>()
+                for (g in 0 until pArr.length()) {
+                    val rawP = pArr.optInt(g, 0)
+                    if (rawP > 0) {
+                        val gName = if (gradesArr != null && g < gradesArr.length()) gradesArr.optString(g) else ""
+                        val key = when (gName) { "B7S" -> "B7"; "B7P" -> "SDV"; else -> gName }
+                        if (key.isNotEmpty()) pMap[key] = rawP / 10.0
+                    }
                 }
-                list
+                if (pMap.isNotEmpty() && sLat != 0.0) list.add(FuelStation(id, brand, stName, pc, sLat, sLon, pMap, "GOV.UK $srcDate"))
+            }
+            list
             }.getOrElse { emptyList() }
             val effective = if (fetched.isNotEmpty()) fetched else runCatching {
                 val rMeters = (radiusMiles * 1609.34).toInt().coerceIn(1500, 32000)
