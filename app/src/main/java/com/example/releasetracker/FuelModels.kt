@@ -158,12 +158,12 @@ object FuelRepository {
     }
 
     private fun sampleUkStations(): List<FuelStation> = listOf(
-        FuelStation("uk_1", "Morrisons", "Wellingborough Oxford St", "NN8 4LL", 52.3025, -0.6952, mapOf("E10" to 132.7, "E5" to 143.7, "B7" to 139.7, "SDV" to 149.7), "Updated today"),
-        FuelStation("uk_2", "Tesco Extra", "Wellingborough Victoria Park", "NN8 2EF", 52.2951, -0.6844, mapOf("E10" to 132.9, "E5" to 141.9, "B7" to 139.9, "SDV" to 148.9), "Updated today"),
+        FuelStation("uk_1", "Morrisons", "Westminster Victoria St", "SW1E 5ND", 51.4975, -0.1357, mapOf("E10" to 132.7, "E5" to 143.7, "B7" to 139.7, "SDV" to 149.7), "Updated today"),
+        FuelStation("uk_2", "Tesco Extra", "Paddington Basin", "W2 1HB", 51.5186, -0.1763, mapOf("E10" to 132.9, "E5" to 141.9, "B7" to 139.9, "SDV" to 148.9), "Updated today"),
         FuelStation("uk_3", "Asda", "Rushden Crown Park", "NN10 6AR", 52.2889, -0.6012, mapOf("E10" to 133.7, "E5" to 144.7, "B7" to 140.7), "Updated today"),
         FuelStation("uk_4", "Sainsbury's", "Kettering Rockingham Rd", "NN16 8LA", 52.4048, -0.7265, mapOf("E10" to 133.9, "E5" to 142.9, "B7" to 140.9), "Updated today"),
-        FuelStation("uk_5", "Esso", "Finedon Station Rd", "NN9 5NT", 52.3412, -0.6635, mapOf("E10" to 135.9, "E5" to 147.9, "B7" to 142.9, "SDV" to 153.9), "Updated today"),
-        FuelStation("uk_6", "BP", "Irthlingborough A6", "NN9 5RE", 52.3228, -0.6140, mapOf("E10" to 136.9, "E5" to 149.9, "B7" to 143.9, "SDV" to 155.9), "Updated today"),
+        FuelStation("uk_5", "Esso", "Kensington High St", "W8 5SA", 51.5015, -0.1925, mapOf("E10" to 135.9, "E5" to 147.9, "B7" to 142.9, "SDV" to 153.9), "Updated today"),
+        FuelStation("uk_6", "BP", "Marylebone Rd", "NW1 5QH", 51.5226, -0.1571, mapOf("E10" to 136.9, "E5" to 149.9, "B7" to 143.9, "SDV" to 155.9), "Updated today"),
         FuelStation("uk_7", "Shell", "A45 Higham Ferrers", "NN10 8HZ", 52.3060, -0.5910, mapOf("E10" to 138.9, "E5" to 152.9, "B7" to 145.9, "SDV" to 157.9), "Updated today")
     )
 }
@@ -302,13 +302,13 @@ object EvRepository {
             val verifiedHubs = listOf(
                 EvCharger("uk_hub_nn15_osprey_closed", "Osprey Charging", "Cranford Road (Site Removed)", "NN15 5LZ", 52.3682, -0.6774, 77.0, 75, "CCS • CHAdeMO (75kW)", "CLOSED", "Site closed", 0.0, "Burton Latimer", 0, 2, isClosed = true),
                 EvCharger("uk_hub_nn15_lidl", "Lidl / Pod Point", "Higham Road Lidl", "NN15 5YR", 52.372338, -0.669732, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Burton Latimer", 2, 2),
-                EvCharger("uk_hub_nn8_lidl", "Lidl / Pod Point", "Victoria Retail Park Lidl", "NN8 2EF", 52.2974, -0.6845, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Wellingborough", 2, 2),
+                EvCharger("uk_hub_sw1_lidl", "Lidl / Pod Point", "Victoria Retail Park Lidl", "W2 1HB", 51.4964, -0.1437, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Westminster", 2, 2),
                 EvCharger("uk_hub_nn16_lidl", "Lidl / Pod Point", "Northfield Avenue Lidl", "NN16 9HU", 52.4048, -0.7289, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Kettering", 2, 2),
                 EvCharger("uk_hub_nn10_lidl", "Lidl / Pod Point", "High Street South Lidl", "NN10 0QU", 52.2858, -0.6012, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Rushden", 2, 2),
                 EvCharger("uk_hub_nn17_lidl", "Lidl / Pod Point", "Peel Street / Phoenix Park Lidl", "NN17 5DT", 52.4951, -0.6842, 62.0, 50, "CCS • CHAdeMO • Type 2 (50kW)", "2/2 available", "Pod Point App / Contactless", 0.0, "Corby", 2, 2),
                 EvCharger("uk_hub_mk41_osprey", "Osprey Charging", "Brewpoint & Fairfield Park", "MK41 7FY", 52.1489, -0.4312, 77.0, 150, "CCS (150kW)", "3/4 available", "Allstar accepted", 0.0, "Bedford", 3, 4),
                 EvCharger("uk_hub_mk41_instavolt", "InstaVolt", "McDonald's / Brewpoint Hub", "MK41 7FY", 52.1483, -0.4326, 79.0, 160, "CCS (160kW)", "2/4 available", "Allstar accepted", 0.0, "Bedford", 2, 4),
-                EvCharger("uk_hub_nn9_bp", "bp pulse", "Raunds Warth Park / London Rd", "NN9 6XU", 52.3456, -0.5318, 72.0, 150, "CCS • CHAdeMO (150kW)", "2/3 available", "Allstar & bp pulse", 0.0, "Raunds", 2, 3),
+                EvCharger("uk_hub_sw1_bp", "bp pulse", "Chelsea King's Rd", "SW3 4LY", 51.4875, -0.1687, 72.0, 150, "CCS • CHAdeMO (150kW)", "2/3 available", "Allstar & bp pulse", 0.0, "Chelsea", 2, 3),
                 EvCharger("uk_hub_le13_bp", "BP Pulse (UK)", "Melton Mowbray Council, Mucky Lane", "LE13 1GH", 52.7654, -0.8868, 72.0, 50, "CCS • Type 2 (50kW)", "2/2 available", "Allstar & bp pulse", 0.0, "Melton Mowbray", 2, 2),
                 EvCharger("uk_hub_le13_alfa", "Alfapower (UK)", "Nottingham Street Car Park", "LE13 1NW", 52.7672, -0.8881, 65.0, 50, "CCS • Type 2 (50kW)", "2/2 available", "Allstar accepted", 0.0, "Melton Mowbray", 2, 2),
                 EvCharger("uk_hub_le13_genie", "The GeniePoint Network", "Rutland Street (EQUANS EV)", "LE13 1QR", 52.7641, -0.8845, 30.0, 22, "Type 2 (22kW)", "2/2 available", "£1 fee + 30p/kWh", 0.0, "Melton Mowbray", 2, 2),
